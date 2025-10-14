@@ -6,7 +6,7 @@ IFS=$'\n\t'
 # ----------------------
 # Helper Functions
 # ----------------------
-$APP_NAME="git-utility"
+APP_NAME="git-utility"
 source "/usr/local/lib/$APP_NAME/utils.sh"
 
 

@@ -6,6 +6,7 @@ Homelab Utility is for the use of setting up your Homelab with ease and making s
 - Media Server Utilities
 - NAS Utilities
 - Network Utilities
+- **Automatic Package Prerequisites**: homelab-utility automatically ensures that required system packages are installed before launching managed applications. Package installation requires sudo privileges and uses apt on Ubuntu/Debian systems.
 
 
 ## Installation 

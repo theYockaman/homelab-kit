@@ -1,0 +1,11 @@
+# Homelab Utility Configuration
+# Copy this file to /etc/homelab-utility.conf to customize
+
+# Managed applications (space-separated list)
+MANAGED_APPS=(torrent-utility nas-utility git-utility network-utility)
+
+# Backup directory for configuration backups
+BACKUP_DIR="/var/backups/homelab"
+
+# Update package lists on startup
+UPDATE_ON_START=false

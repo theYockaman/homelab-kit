@@ -1,9 +1,12 @@
-# bash-app-template
+# homelab-utility
 
-A template repository for Bash CLI apps.
+Homelab Utility is for the use of setting up your Homelab with ease and making sure that you are able to install all of the applications you need to be able to make it run fluid.
 
 ## Features
-- 
+- Media Server Utilities
+- NAS Utilities
+- Network Utilities
+
 
 ## Installation 
 

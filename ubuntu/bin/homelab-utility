@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+IFS=$'\n\t'
+
+# Source utility functions
+APP_NAME="homelab-utility"
+LIB_DIR="/usr/local/lib/$APP_NAME"
+
+# Try to source utils.sh from installed location or local dev location
+if [ -f "$LIB_DIR/utils.sh" ]; then
+    source "$LIB_DIR/utils.sh"
+elif [ -f "$(dirname "$0")/../lib/utils.sh" ]; then
+    source "$(dirname "$0")/../lib/utils.sh"
+else
+    echo "[ERROR] Cannot find utils.sh library" >&2
+    exit 1
+fi
+
+# Default configuration
+MANAGED_APPS=(torrent-utility nas-utility git-utility network-utility)
+UPDATE_ON_START=false
+
+# Load config if it exists
+CONFIG_FILE="/etc/homelab-utility.conf"
+if [ -f "$CONFIG_FILE" ]; then
+    source "$CONFIG_FILE"
+fi
+
+# Show usage information
+show_usage() {
+    cat <<EOF
+Usage: homelab-utility [OPTIONS] [COMMAND]
+
+Homelab Utility Control Center - Manage homelab applications
+
+OPTIONS:
+    --whiptail          Launch interactive menu interface
+    -h, --help          Show this help message
+
+COMMANDS:
+    run <app-name>      Launch a managed application
+    list                List managed applications
+
+EXAMPLES:
+    homelab-utility --whiptail
+    homelab-utility run torrent-utility
+    homelab-utility list
+
+EOF
+}
+
+# List managed applications
+list_apps() {
+    log_info "Managed applications:"
+    for app in "${MANAGED_APPS[@]}"; do
+        echo "  - $app"
+    done
+}
+
+# Pick and run subapp interactively
+pick_and_run_subapp() {
+    # Ensure whiptail is available
+    if ! command -v whiptail &> /dev/null; then
+        log_info "Installing whiptail for interactive menu..."
+        ensure_packages whiptail
+    fi
+
+    # Build menu options
+    local menu_args=()
+    local idx=1
+    for app in "${MANAGED_APPS[@]}"; do
+        menu_args+=("$idx" "$app")
+        ((idx++))
+    done
+    menu_args+=("$idx" "Exit")
+
+    # Show menu
+    local choice
+    choice=$(whiptail --title "Homelab Utility Control Center" \
+        --menu "Select an application to launch:" 20 60 10 \
+        "${menu_args[@]}" \
+        3>&1 1>&2 2>&3) || {
+        log_info "No selection made. Exiting."
+        exit 0
+    }
+
+    # Handle choice
+    if [ "$choice" -eq "${#MANAGED_APPS[@]}" ] || [ "$choice" -ge "$idx" ]; then
+        log_info "Exiting."
+        exit 0
+    fi
+
+    local selected_app="${MANAGED_APPS[$((choice-1))]}"
+    log_info "Selected: $selected_app"
+    run_subapp "$selected_app"
+}
+
+# Main entry point
+main() {
+    if [ $# -eq 0 ]; then
+        show_usage
+        exit 0
+    fi
+
+    case "${1:-}" in
+        --whiptail)
+            pick_and_run_subapp
+            ;;
+        run)
+            if [ $# -lt 2 ]; then
+                log_error "Usage: homelab-utility run <app-name>"
+                exit 1
+            fi
+            shift
+            run_subapp "$@"
+            ;;
+        list)
+            list_apps
+            ;;
+        -h|--help)
+            show_usage
+            ;;
+        *)
+            log_error "Unknown option: $1"
+            show_usage
+            exit 1
+            ;;
+    esac
+}
+
+main "$@"

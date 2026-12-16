@@ -131,10 +131,10 @@ variables in your shell or `infra/.env`; unset means off. See
   an HTTP response. Every route but `/livez`, `/api/auth/status`, sign-in, the setup wizard and the web UI needs a
   signed-in user.
 - A browser write needs `X-Requested-With: homelab_kit` and must come from the app's own address: its `Origin` must
-  match the `Host` it was sent to (so `http://127.0.0.1:8099`, `http://nathan-pc:8099` over Tailscale or a LAN
+  match the `Host` it was sent to (so `http://127.0.0.1:8150`, `http://my-pc:8150` over Tailscale or a LAN
   address all work, over plain http too), or be in `cors_origins` or `notifications.public_url`. The session
   cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` whenever the request came over https.
-- `HOMELAB_KIT_ALLOWED_HOSTS='["nathan-pc","*.ts.net","100.111.135.58"]'` limits the host names the API answers to
+- `HOMELAB_KIT_ALLOWED_HOSTS='["my-pc","*.ts.net","100.101.102.103"]'` limits the host names the API answers to
   (localhost always works); other names get 400. Empty, the default, allows any, because a container can't see
   the names it's reached by.
 - Host ports bind to `127.0.0.1` only. To reach the stack from your own devices, use

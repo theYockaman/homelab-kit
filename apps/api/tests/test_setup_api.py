@@ -309,13 +309,13 @@ def tailnet_client(tmp_path: Path, **settings: Any) -> TestClient:
     """The app as the user reaches it over Tailscale: plain http at the machine's tailnet name."""
     for folder in ("content", "packages"):
         (tmp_path / folder).mkdir(exist_ok=True)
-    return TestClient(create_app(load_config(tmp_path, use_local=False, **settings)), base_url="http://nathan-pc:8140")
+    return TestClient(create_app(load_config(tmp_path, use_local=False, **settings)), base_url="http://my-pc:8140")
 
 
 def test_setup_and_sign_in_work_over_plain_http_at_a_tailnet_name(tmp_path: Path) -> None:
-    """Host nathan-pc:8140 with the page's own Origin: the wizard finishes, the cookie isn't Secure-only (plain http
+    """Host my-pc:8140 with the page's own Origin: the wizard finishes, the cookie isn't Secure-only (plain http
     would drop it), and the session works. A page on another site is refused, even with the browser header."""
-    page = {**BROWSER, "Origin": "http://nathan-pc:8140"}
+    page = {**BROWSER, "Origin": "http://my-pc:8140"}
     with tailnet_client(tmp_path) as client:
         assert client.post("/api/setup/code", headers=page, json={"code": the_code(client)}).status_code == 200
         done = client.post("/api/setup", headers=page, json={"code": the_code(client), "basics": BASICS, "steps": {},
@@ -337,8 +337,8 @@ def test_setup_and_sign_in_work_over_plain_http_at_a_tailnet_name(tmp_path: Path
 
 def test_allowed_hosts_limits_the_names_the_app_answers_to(tmp_path: Path) -> None:
     """With allowed_hosts set, a listed tailnet name and localhost work and any other Host gets 400."""
-    with tailnet_client(tmp_path, allowed_hosts=["nathan-pc", "*.ts.net"]) as client:
+    with tailnet_client(tmp_path, allowed_hosts=["my-pc", "*.ts.net"]) as client:
         assert client.get("/livez").status_code == 200
-        assert client.get("/livez", headers={"Host": "nathan-pc.tail1234.ts.net:8140"}).status_code == 200
+        assert client.get("/livez", headers={"Host": "my-pc.tail1234.ts.net:8140"}).status_code == 200
         assert client.get("/livez", headers={"Host": "127.0.0.1:8140"}).status_code == 200
         assert client.get("/livez", headers={"Host": "rebound.example:8140"}).status_code == 400

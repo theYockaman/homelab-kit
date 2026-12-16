@@ -132,7 +132,7 @@ class AppConfig(BaseModel):
     # configs/local or HOMELAB_KIT_DATABASE_URL only, since it holds a password.
     database_url: str | None = Field(default=None, repr=False)
     cors_origins: list[str] = []
-    # Host names the API answers to, e.g. ["nathan-pc", "nathan-pc.tail1234.ts.net", "100.111.135.58"]
+    # Host names the API answers to, e.g. ["my-pc", "my-pc.tail1234.ts.net", "100.101.102.103"]
     # ("*.ts.net" works too). Empty: any host, since a container can't see the names it is reached by (a tailnet
     # name, a LAN address). localhost, 127.0.0.1 and ::1 always work.
     allowed_hosts: list[str] = []

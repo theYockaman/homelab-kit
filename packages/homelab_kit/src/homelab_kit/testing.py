@@ -71,6 +71,12 @@ def isolated_database(request: pytest.FixtureRequest, monkeypatch: pytest.Monkey
 
 
 @pytest.fixture(autouse=True)
+def memory_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep test secrets in memory: never this machine's keychain or a real secrets file."""
+    monkeypatch.setenv("HOMELAB_KIT_KEYSTORE__BACKEND", "memory")
+
+
+@pytest.fixture(autouse=True)
 def fast_passwords(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hash passwords at a low scrypt cost in tests; production keeps ``passwords.COST``."""
     from homelab_kit.features.users import passwords

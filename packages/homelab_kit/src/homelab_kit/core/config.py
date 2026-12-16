@@ -94,6 +94,24 @@ class NotificationSettings(BaseModel):
     push: PushSettings = PushSettings()
 
 
+class KeystoreSettings(BaseModel):
+    """``[keystore]``: where host passwords, keys and tokens are kept (``homelab_kit.features.secrets.store``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    backend: Literal["auto", "keyring", "file", "memory"] = "auto"   # auto: the OS keychain if there is one
+
+
+class HostSettings(BaseModel):
+    """``[hosts]``: how often the worker checks every host, and SSH timeouts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    probe_minutes: int = Field(default=5, ge=1)
+    connect_timeout_seconds: float = Field(default=15, gt=0)
+    ssh_config: str = "~/.ssh/config"        # what "Import from SSH config" reads on a local install
+
+
 class AppConfig(BaseModel):
     """Every setting the app reads."""
 
@@ -101,7 +119,7 @@ class AppConfig(BaseModel):
 
     env: str = "dev"
     root: Path
-    app_name: str = "HomelabKit"
+    app_name: str = "Homelab Kit"
     api_host: str = "127.0.0.1"
     api_port: int = 8150
     # SQLite in var/data by default. For Postgres: postgresql+psycopg://user:password@host:5432/name, set in
@@ -113,6 +131,8 @@ class AppConfig(BaseModel):
     backups: BackupSettings = BackupSettings()
     auth: AuthSettings = AuthSettings()
     notifications: NotificationSettings = NotificationSettings()
+    keystore: KeystoreSettings = KeystoreSettings()
+    hosts: HostSettings = HostSettings()
 
     @field_validator("database_url")
     @classmethod

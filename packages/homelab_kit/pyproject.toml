@@ -15,6 +15,11 @@ dependencies = [
     "sqlalchemy>=2.0,<3",
     "alembic>=1.13,<2",
     "psycopg[binary]>=3.3.10,<4",
+    "asyncssh>=2.21,<3",       # SSH to the homelab hosts
+    "keyring>=25,<26",         # the OS keychain for secrets on a local install
+    "dnspython>=2.7,<3",       # DNS lookups in the network tools
+    "cryptography>=44",        # the encrypted secrets file (Docker, headless Linux)
+    "httpx>=0.28,<1",          # the speed test
 ]
 
 [project.optional-dependencies]

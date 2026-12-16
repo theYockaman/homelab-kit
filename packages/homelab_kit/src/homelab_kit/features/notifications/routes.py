@@ -8,7 +8,11 @@ from sqlalchemy.orm import Session
 
 from homelab_kit.core.lifecycle import App
 from homelab_kit.core.web import DATABASE, current_app
-from homelab_kit.features.notifications.service import Notification, NotificationsService, Preferences
+from homelab_kit.features.notifications.service import (
+    Notification,
+    NotificationsService,
+    Preferences,
+)
 from homelab_kit.features.users.auth import CURRENT_USER
 from homelab_kit.features.users.service import User
 

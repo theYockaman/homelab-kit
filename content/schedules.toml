@@ -15,3 +15,8 @@ every_minutes = 1440
 name = "deliver-notifications"
 job = "notifications.deliver"
 every_minutes = 1
+
+[[schedules]]
+name = "check-hosts"
+job = "hosts.check"
+every_minutes = 5

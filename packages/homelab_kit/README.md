@@ -1,6 +1,6 @@
 # homelab_kit
 
-The app layer: everything that knows what HomelabKit is. Apps in `apps/` only wire this package up.
+The app layer: everything that knows what Homelab Kit is. Apps in `apps/` only wire this package up.
 
 ## Folder contents
 

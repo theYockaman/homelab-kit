@@ -1,6 +1,6 @@
 # utilities-kit
 
-`homelab-kit-utilities-kit` (`utilities_kit`): helpers any app could use. It knows nothing about HomelabKit and imports
+`homelab-kit-utilities-kit` (`utilities_kit`): helpers any app could use. It knows nothing about Homelab Kit and imports
 nothing from homelab_kit. It is standard library only.
 
 ## Folder contents

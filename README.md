@@ -1,95 +1,115 @@
-# HomelabKit
+# Homelab Kit
 
-A general starting point for a new application: a uv monorepo of Python packages plus thin apps. A FastAPI API, a
-background worker and a terminal client share one app package. A plain TypeScript web UI is served by the API and
-wrapped for desktop (Electron) and phones (Capacitor). Layers only import to the right:
-`apps -> homelab_kit -> utilities-kit`. `notes` is the worked example feature; copy it to start your own.
+Set up and look after your home servers from a web page. Homelab Kit runs on your Windows, macOS or Linux computer (in
+Docker, or installed directly) and manages Ubuntu and Debian servers over SSH: media apps, file shares, backups,
+Tailscale, a static IP. Every task can be dry-run first, is safe to run again, and keeps a full log.
 
-## Start a new app from this template
+It replaces the old Bash menu (`ubuntu/`), and takes over Jellyfin and PhotoPrism from the old `homelab` repository.
 
-On GitHub, choose **Use this template** to make the new repository and clone it. Or copy a local checkout, leaving
-out installs, runtime output and git history:
+## What it does
+
+- **Hosts**: add servers by hand or import them from `~/.ssh/config`. You trust each server's SSH key by comparing its
+  fingerprint once. The app then uses its own SSH key, which it installs for you with the account's password once.
+  It checks every host every 5 minutes: online, OS, disk, memory, load.
+- **Tasks**: install, reconfigure and remove services on a host. Each one checks first and only changes what's
+  missing.
+
+  | Group | Tasks |
+  | --- | --- |
+  | System | Base tools, Docker Engine, Python 3, SSH server |
+  | Media | Media stack (qBittorrent, Sonarr, Radarr, Lidarr, Prowlarr and Seerr, run by [media-kit](https://github.com/theYockaman/media-kit)), Jellyfin (with backup and restore), PhotoPrism |
+  | Files | Samba share, FileBrowser, Nextcloud, scheduled backups (rsync snapshots on a systemd timer, restore into an empty folder) |
+  | Network | Tailscale, NordVPN, static IP (with an automatic rollback if the host drops off), Pi-hole + Caddy on your tailnet |
+
+- **Runs**: every run is a dry run unless you switch that off. A real run asks first, and deleting an app's data asks
+  you to type the host's name. Logs stream live and stay in the database. Passwords never appear in a log.
+- **Network tools**, from wherever the app runs: ping, DNS lookup (any record type, any DNS server), a port check of
+  your own machines, and a speed test against Cloudflare.
+- **People**: admins change servers; members can look. There is no public sign-up.
+
+Secrets stay out of the database and out of git: host passwords and the app's SSH key go to the OS keychain (Windows
+Credential Manager, macOS Keychain, Linux Secret Service), or, in Docker, to a file encrypted with a key in the
+gitignored `infra/.env`.
+
+## Install
+
+Pick one. Both give you http://127.0.0.1:8150, on this computer only. [docs/install.md](docs/install.md) has the
+details for each OS, updating, uninstalling and troubleshooting.
+
+**Docker** (Windows, macOS or Linux, with Docker Desktop or Docker Engine):
 
 ```sh
-rsync -a --exclude .git --exclude .venv --exclude node_modules --exclude '*.egg-info' \
-  --include /var/README.md --exclude '/var/*' AppTemplate/ ~/Desktop/task-tracker/
-cd ~/Desktop/task-tracker
-uv run --no-sync python scripts/dev/bootstrap.py --web
-uv run pytest packages apps scripts/tests
-uv run task-tracker-api                      # http://127.0.0.1:8150/livez
+./install.sh          # macOS, Linux
+.\install.ps1         # Windows PowerShell
 ```
 
-Delete what you don't need: `apps/web` (and its Playwright tests) for a backend-only app, and `apps/desktop`,
-`apps/ios`, `apps/android` or `apps/cli` if you don't ship them. Remove a Python app from the root `pyproject.toml`
-and `infra/Dockerfile` too. Setup and CI find the Node apps by their `package.json`, so deleting the folder is enough.
+**Directly on this computer** (needs [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org) 20+; starts
+at sign-in):
 
-## Folder contents
+```sh
+./install-local.sh    # macOS (launchd), Linux (systemd user service)
+.\install-local.ps1   # Windows (Task Scheduler)
+```
 
-- [.claude/](.claude/bots/README.md) - Project bots shared by Claude and Codex, plus Claude Code's card-worker agent and `/work-card` skill. [AGENTS.md](AGENTS.md) has the rules for both.
-- [.github/dependabot.yml](.github/dependabot.yml) - Weekly dependency update PRs for the uv workspace and every
-  Node app (minor and patch grouped). Check each one locally before merging (see Versions).
-- [.kanbn/](.kanbn/README.md) - The board: one card per piece of work, and the plan in [plan.md](.kanbn/plan.md).
-- [packages/](packages/README.md) - The layers: utilities-kit and homelab_kit.
-- [apps/](apps/README.md) - Thin entry points: `api` (FastAPI on :8150), `worker` (background jobs), `cli` (terminal client), `web` (browser UI), and `desktop`, `ios` and `android` (the web UI wrapped in Electron and Capacitor).
-- [configs/](configs/README.md) - TOML settings profiles (`base`, `dev`, `prod`, and a private `local`).
-- [content/](content/README.md) - Data, not code: schedules and anything else the app reads that people edit.
-- [infra/](infra/README.md) - The Docker image and the Compose stack, and how to run it on a Mac for your tailnet.
-- [install.sh](install.sh), [update.sh](update.sh), [compose.sh](compose.sh) - Install the app in Docker, install a
-  new version (backup and migrations first), and run any other Docker Compose command from any folder.
-  [install.ps1](install.ps1), [update.ps1](update.ps1) and [compose.ps1](compose.ps1) do the same on Windows.
-- [.gitattributes](.gitattributes) - Keeps the `.sh` scripts' LF line endings on Windows checkouts.
-- [scripts/](scripts/README.md) - The bot runner, repository checks, local setup, CI helpers and the rename script.
-- [var/](var/README.md) - Gitignored runtime output: database, logs, bot runs, end-to-end test roots.
+Both installers ask for a name and password for the first admin. Then open the page, add a host, trust its key,
+install the app's key, and press **Check**.
 
-## Getting started
+## Moving from the old Bash menu
+
+| Old menu | Now |
+| --- | --- |
+| qBittorrent, Sonarr, Radarr, Lidarr, Prowlarr, Jellyseerr (torrent-utility) | The Media stack task, which installs [media-kit](https://github.com/theYockaman/media-kit) on the host and runs `media-kit stack up`: Docker containers, wired together through their APIs. Jellyseerr is now Seerr; Readarr is gone (archived upstream). |
+| Jellyfin, PhotoPrism (old `homelab` repo) | Tasks. Jellyfin restore no longer deletes the config first; PhotoPrism no longer uses the default password. |
+| Samba | Task: no SMB1, no 0777 folders, no force user root; Samba passwords go over stdin. |
+| FileBrowser, Nextcloud | Tasks |
+| Backup cron and `/etc/backup_dirs.list` | Scheduled backups task: the folders to back up are a list in the task, on a systemd timer; old snapshots are pruned; restore into an empty folder only |
+| SSH, Tailscale, NordVPN, Python | Tasks (NordVPN Meshnet stays off unless you turn it on) |
+| Static IP | Task, with a rollback timer: if the app can't reach the new address, the old settings come back |
+| Tailscale + Pi-hole + Caddy stack | Task, with your own domain and names instead of hard-coded ones |
+| Uninstall menu | Each task's Uninstall. It keeps data unless you tick "Also delete its data" and type the host's name. |
+| Cron Manager, Cron Manager Refresh | Dropped: both were broken (the generated script never ran, and the refresh script didn't exist), and the design ran any script in a JSON file as root. Use a systemd timer, as the backups task does. |
+| Reset Ubuntu | Dropped: it deleted users and home folders and rewrote networking to `eth0`, which takes most servers offline. Reinstall the OS instead. |
+| Local static IP, Tailscale and NordVPN on macOS or Windows, PXE, git-utility | Dropped |
+| Upload Backup | Replaced by restoring into an empty folder |
+
+There is no terminal in the app: use Hermit for SSH sessions.
+
+## Development
 
 From the repository root, with Python 3.11+, uv and Node.js 20+:
 
 ```sh
-uv run --no-sync python scripts/dev/bootstrap.py --web   # uv sync, npm ci, local config
-npm --prefix apps/web run build
-uv run homelab-kit-api
+uv sync
+npm --prefix apps/web ci
+uv run homelab_kit users create-admin <you>
+uv run homelab-kit-api                    # http://127.0.0.1:8150 (serves apps/web/dist once built)
+npm --prefix apps/web run dev             # http://127.0.0.1:5200 with hot reload
+uv run python apps/worker/main.py         # host checks and other jobs
 ```
 
-Make the first admin with `uv run homelab_kit users create-admin <you>`, then open [HomelabKit](http://127.0.0.1:8150/) and
-sign in. Admins add everyone else on the **Users** page. Start background jobs with `uv run python apps/worker/main.py` in a second
-terminal. [scripts/dev](scripts/dev/README.md) has the launchers with auto-reload.
+Tests: `uv run pytest packages apps scripts/tests` and `npm --prefix apps/web run check`. The task engine is tested
+against a fake shell; nothing in the test suite connects to a real machine.
 
-Or run the API, web UI and worker in Docker. [infra/](infra/README.md) has the details:
+## Folder contents
 
-```sh
-./install.sh                     # build, make the first admin, start: http://127.0.0.1:8150 (--postgres for Postgres)
-./update.sh                      # later, after getting new files: build, back up, migrate, restart
-./compose.sh ps                  # any other Compose command
-./compose.sh --profile dev up    # adds Vite hot reload on :5200
-```
-
-On Windows, use the PowerShell versions in the same way: `.\install.ps1`, `.\update.ps1`, `.\compose.ps1 ps`. If
-Windows says running scripts is disabled, run them as `powershell -ExecutionPolicy Bypass -File .\install.ps1`.
-
-Run tests per package (`cd packages/homelab_kit && uv run pytest`) or all at once from the root:
-`uv run pytest packages apps scripts/tests`. Browser tests use Playwright: set up once with
-`uv run --no-sync python scripts/dev/bootstrap.py --e2e`, then run `npm --prefix apps/web run e2e` or
-`uv run python scripts/ci/check.py --e2e` ([apps/web](apps/web/README.md#end-to-end-tests) has the details).
-Everything CI checks: `uv run python scripts/ci/check.py`.
+- [packages/homelab_kit](packages/homelab_kit/README.md) - The app: `remote/` (SSH, facts, idempotent steps),
+  `features/hosts`, `features/tasks` (the catalog of tasks and the runner), `features/network`, `features/secrets`,
+  plus users, audit and notifications from AppTemplate.
+- [apps/](apps/README.md) - `api` (FastAPI on :8150), `worker` (background jobs), `web` (React on `@theyockaman/ui`),
+  `cli`, `desktop` (Electron).
+- [infra/](infra/README.md) - The Docker image and the Compose stack (project `homelab-kit`).
+- [install.sh](install.sh), [update.sh](update.sh), [compose.sh](compose.sh) and their `.ps1` twins - Docker install,
+  update and Compose wrapper. [install-local.sh](install-local.sh) and [install-local.ps1](install-local.ps1) - the
+  install without Docker, with [scripts/local](scripts/local) to start it by hand.
+- [configs/](configs/README.md), [content/](content/README.md) - Settings and schedules.
+- [docs/install.md](docs/install.md) - Installing on each OS.
 
 ## Versions
 
-- [TEMPLATE_VERSION](TEMPLATE_VERSION) is the template's version, and [CHANGELOG.md](CHANGELOG.md) says what changed
-  in each one. A release is a `v<version>` tag on `main` with a GitHub release whose notes come from the changelog.
-- In an app made from the template, `TEMPLATE_VERSION` records the template version it started from. To catch up
-  with a newer template, run `python3 scripts/template_diff.py -o template.patch` in the app. It fetches the
-  template at that version and at the latest release, renames both to the app's name, and writes the difference as
-  a patch, leaving out what the app owns (`CHANGELOG.md`, `.kanbn/`, `TEMPLATE_VERSION`, the README's Status) and
-  anything the app removed. Apply it with `git apply --3way template.patch`, run the checks, then set
-  `TEMPLATE_VERSION` to the new version. The template's changelog says what each version changed.
-- The `0.1.0` in each `pyproject.toml` and `package.json` is the app's own version and starts at 0.1.0 in every
-  new app.
-- **Dependency updates:** Dependabot opens weekly PRs (Python minor and patch bumps in one, Node in another, majors
-  alone, at most 3 open each). There is no CI workflow, so check each locally before merging:
-  `gh pr checkout <number> && uv sync && uv run python scripts/ci/check.py --e2e`.
-- [MIT license](LICENSE). Apps copied from the template carry it too; replace it if an app needs other terms.
+Built on AppTemplate 0.2.0 ([TEMPLATE_VERSION](TEMPLATE_VERSION)). `python3 scripts/template_diff.py -o template.patch`
+shows what a newer template would change.
 
 ## Status
 
-Template. Replace this with what is built and what is next; the roadmap is [.kanbn/plan.md](.kanbn/plan.md).
+Rebuilt on AppTemplate (December 2026). What has been tried is listed in the pull request that brought it in;
+macOS and the Linux install outside a container have not been tried yet.

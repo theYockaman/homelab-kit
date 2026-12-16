@@ -171,7 +171,7 @@ def test_import_from_ssh_config(client: TestClient, lab: Lab) -> None:
 
 def test_catalog(client: TestClient) -> None:
     tasks = client.get("/api/tasks").json()
-    assert tasks[0]["group"] == "System" and len(tasks) == 20
+    assert tasks[0]["group"] == "System" and len(tasks) == 15
     samba = client.get("/api/tasks/samba-share").json()
     users = samba["actions"][0]["params"]
     assert users["required"] == ["users"]
@@ -233,7 +233,7 @@ def test_status_of_every_task(client: TestClient, lab: Lab) -> None:
     host = add_trusted_host(client)
     status = client.get(f"/api/tasks/status/{host['id']}").json()
     assert status["facts"]["codename"] == "noble"
-    assert len(status["tasks"]) == 20 and all(t["error"] is None for t in status["tasks"])
+    assert len(status["tasks"]) == 15 and all(t["error"] is None for t in status["tasks"])
 
 
 def test_network_tools(client: TestClient) -> None:

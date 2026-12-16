@@ -5,7 +5,7 @@ The Docker image and the Compose stack for the web UI and the API.
 | File | What |
 | --- | --- |
 | [Dockerfile](Dockerfile) | Multi-stage build. `web-build` builds `apps/web/dist`. `api` (the default target) runs `homelab-kit-api` on :8150 and serves that UI at `/`. `web-dev` runs the Vite dev server on :5200. |
-| [compose.yaml](compose.yaml) | `api` and `worker` (background jobs: notification delivery, the daily backup) always run. `web` (Vite with hot reload) runs only with `--profile dev`, and `db` (Postgres 17) only with `--profile postgres`. |
+| [compose.yaml](compose.yaml) | `api` and `worker` (background jobs: host checks, notification delivery, the daily backup) always run. `web` (Vite with hot reload) runs only with `--profile dev`, and `db` (Postgres 17) only with `--profile postgres`. |
 | [../.dockerignore](../.dockerignore) | Keeps `.venv`, `node_modules`, `var/`, secrets, tests and the unshipped apps out of the build. |
 
 ## Run it
@@ -58,6 +58,7 @@ your shell or `infra/.env`:
 | `HOMELAB_KIT_API_PORT` / `HOMELAB_KIT_WEB_PORT` | `8150` / `5200` | Host ports. |
 | `HOMELAB_KIT_DATABASE_URL` | empty (SQLite) | The database. See "Postgres" below. |
 | `HOMELAB_KIT_DB_PASSWORD` | none | The Postgres password, with `--profile postgres`. |
+| `HOMELAB_KIT_SECRET_KEY` | written by `install.sh` | Encrypts saved host passwords and the app's SSH key (`var/data/secrets.enc`). Keep a copy: a backup of the volume can't be read without it. |
 
 The database (with SQLite) and logs live in the `homelab-kit-var` volume, mounted at `/app/var`.
 
@@ -127,6 +128,10 @@ variables in your shell or `infra/.env`; unset means off. See
   change the host side of `ports` in `compose.yaml` and put TLS in front of it.
 - The API runs as an unprivileged user (`homelab_kit`, uid 10001). `var/` is its only writable folder.
 - `configs/local/homelab_kit.toml` and `.env` files never enter the image.
+- There is no OS keychain in a container, so host passwords and the app's SSH key are kept in the volume, encrypted
+  with `HOMELAB_KIT_SECRET_KEY` from `infra/.env` (readable by your account only). Neither is ever in the database
+  or a log.
+- The container can't read your `~/.ssh`. Import hosts by pasting your SSH config, and let the app use its own key.
 
 ## Run it on a Mac for your tailnet
 

@@ -32,6 +32,13 @@ def test_unknown_setting_fails(tmp_path: Path) -> None:
         load_config(tmp_path, use_local=False, api_prot=1)
 
 
+def test_docker_variables_are_not_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Compose sets HOMELAB_KIT_SECRET_KEY and the image HOMELAB_KIT_IN_DOCKER; neither is a setting."""
+    monkeypatch.setenv("HOMELAB_KIT_SECRET_KEY", "")
+    monkeypatch.setenv("HOMELAB_KIT_IN_DOCKER", "1")
+    assert load_config(tmp_path, use_local=False).api_port == 8150
+
+
 async def test_startup_creates_var_and_collects_features(app: App) -> None:
     """Startup makes the database (a SQLite file by default), migrates, and registers every feature's jobs."""
     assert app.cfg.paths.db.is_file() or app.engine.dialect.name != "sqlite"

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "homelab-kit-api"
 version = "0.1.0"
-description = "Thin FastAPI entry point for HomelabKit (port 8150)"
+description = "Thin FastAPI entry point for Homelab Kit (port 8150)"
 requires-python = ">=3.11"
 dependencies = ["homelab_kit>=0.1,<1", "fastapi>=0.167.0", "uvicorn>=0.30,<1"]
 

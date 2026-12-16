@@ -1,1 +1,1 @@
-"""HomelabKit's terminal client."""
+"""Homelab Kit's terminal client."""

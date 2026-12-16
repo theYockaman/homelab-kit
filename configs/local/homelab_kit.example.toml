@@ -18,7 +18,7 @@ env = "dev"
 # port = 587                   # security = "starttls" (default), "ssl" (usually port 465) or "none"
 # username = "homelab_kit@example.com"
 # password = "replace-with-the-smtp-password"
-# from_address = "HomelabKit <homelab_kit@example.com>"
+# from_address = "Homelab Kit <homelab_kit@example.com>"
 # [notifications.push]
 # server = "https://ntfy.sh"   # or your own ntfy server
 # token = "tk_replace-if-your-server-needs-one"

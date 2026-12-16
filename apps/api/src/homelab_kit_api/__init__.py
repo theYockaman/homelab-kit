@@ -1,1 +1,1 @@
-"""HomelabKit's HTTP API."""
+"""Homelab Kit's HTTP API."""

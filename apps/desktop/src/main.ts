@@ -22,7 +22,7 @@ function createWindow(): BrowserWindow {
     height: 760,
     minWidth: 360,
     minHeight: 480,
-    title: "HomelabKit",
+    title: "Homelab Kit",
     show: !smoke,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });

@@ -1,4 +1,4 @@
-# HomelabKit Compose stack. ./install.sh, ./update.sh and ./compose.sh in the repository root wrap these (.ps1 on
+# Homelab Kit Compose stack. ./install.sh, ./update.sh and ./compose.sh in the repository root wrap these (.ps1 on
 # Windows). By hand:
 #
 #   docker compose -f infra/compose.yaml build
@@ -13,13 +13,17 @@
 # Ports bind to 127.0.0.1 only. Change the host side of "ports" to expose them on your network.
 name: homelab-kit
 
-# Settings the api and the worker share. Secrets (HOMELAB_KIT_DB_PASSWORD, the SMTP password, the ntfy token) come from
-# your shell or infra/.env (gitignored), never from this file.
+# Settings the api and the worker share. Secrets (HOMELAB_KIT_SECRET_KEY, HOMELAB_KIT_DB_PASSWORD, the SMTP password,
+# the ntfy token) come from your shell or infra/.env (gitignored), never from this file.
 x-app-environment: &app-environment
   HOMELAB_KIT_ENV: ${HOMELAB_KIT_ENV:-prod}
   # Empty means SQLite in the homelab-kit-var volume. With --profile postgres:
   # postgresql+psycopg://homelab_kit:<HOMELAB_KIT_DB_PASSWORD>@db:5432/homelab_kit
   HOMELAB_KIT_DATABASE_URL: ${HOMELAB_KIT_DATABASE_URL:-}
+  # Host passwords and the app's SSH key are kept in var/data/secrets.enc (in the volume), encrypted with this key.
+  # install.sh / install.ps1 put a random one in infra/.env. There is no OS keychain inside a container.
+  HOMELAB_KIT_KEYSTORE__BACKEND: file
+  HOMELAB_KIT_SECRET_KEY: ${HOMELAB_KIT_SECRET_KEY:-}
   # Email and push notifications (packages/homelab_kit/src/homelab_kit/features/notifications/README.md). Empty means off.
   HOMELAB_KIT_NOTIFICATIONS__PUBLIC_URL: ${HOMELAB_KIT_NOTIFICATIONS__PUBLIC_URL:-}
   HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST: ${HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST:-}
@@ -48,7 +52,7 @@ services:
         required: false        # only there with --profile postgres
     restart: unless-stopped
 
-  # Background jobs (apps/worker): notification delivery every minute, the daily backup. Same image, settings and
+  # Background jobs (apps/worker): host checks every 5 minutes, notification delivery every minute, the daily backup. Same image, settings and
   # volume as the api, no ports. It starts once the api is healthy, since the api migrates the database.
   worker:
     image: homelab-kit-api

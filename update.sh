@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install a new version of HomelabKit in Docker. Run it after the new files are in place (git pull, or a new copy):
+# Install a new version of Homelab Kit in Docker. Run it after the new files are in place (git pull, or a new copy):
 # 1. Builds the new version. The running app keeps working meanwhile.
 # 2. Stops the API and the worker, backs up the database into var/backups (a "pre-update" backup) and applies any
 #    new migrations.
@@ -15,7 +15,7 @@ echo "Building the new version..."
 ./compose.sh build
 
 case "$(cli db current)" in
-  *"database at None"*) echo "HomelabKit isn't installed here yet. Run ./install.sh first." >&2; exit 1 ;;
+  *"database at None"*) echo "Homelab Kit isn't installed here yet. Run ./install.sh first." >&2; exit 1 ;;
 esac
 
 echo "Stopping the API and the worker..."

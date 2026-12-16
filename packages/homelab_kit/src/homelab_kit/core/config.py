@@ -23,8 +23,10 @@ NAME = "homelab_kit"
 PREFIX = "HOMELAB_KIT_"
 # Variables that steer loading (or the bot runner) rather than being settings themselves.
 # URL and TOKEN belong to homelab-kit-cli (apps/cli), TEST_DATABASE_URL to the test plugin (homelab_kit.testing).
+# Variables read directly by other code, not settings. SECRET_KEY is the secret store's key (features/secrets),
+# IN_DOCKER tells the network tools they run in a container.
 RESERVED = frozenset({"ROOT", "ENV", "USE_LOCAL_CONFIG", "PROJECT_ROOT", "BOT_RUN_DIR", "TEST_DATABASE_URL",
-                      "URL", "TOKEN"})
+                      "URL", "TOKEN", "SECRET_KEY", "IN_DOCKER"})
 REMOVED = {"api_key": "the shared api_key is gone: sign in as a user (homelab_kit users create-admin makes the first one), "
                       "and use a personal API token for scripts and homelab-kit-cli"}
 
@@ -59,7 +61,7 @@ class EmailSettings(BaseModel):
     security: Literal["starttls", "ssl", "none"] = "starttls"
     username: str | None = None
     password: str | None = Field(default=None, repr=False)   # a secret: configs/local or HOMELAB_KIT_ variables only
-    from_address: str | None = None                         # e.g. "HomelabKit <homelab_kit@example.com>"
+    from_address: str | None = None                         # e.g. "Homelab Kit <homelab_kit@example.com>"
     timeout_seconds: float = 10
 
     @property

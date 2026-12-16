@@ -25,7 +25,7 @@ from homelab_kit.testing import Outbox
 PASSWORD = "correct horse battery"
 SET_UP = NotificationSettings(
     public_url="https://homelab_kit.example.com/",
-    email=EmailSettings(host="smtp.example.com", from_address="HomelabKit <app@example.com>"),
+    email=EmailSettings(host="smtp.example.com", from_address="Homelab Kit <app@example.com>"),
     push=PushSettings(server="https://ntfy.example.com"),
 )
 
@@ -207,7 +207,7 @@ def test_email_integration(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("smtplib.SMTP_SSL", FakeSMTPSSL)
     FakeSMTP.log = []
     settings = EmailSettings(host="smtp.example.com", username="app", password="pw",
-                             from_address="HomelabKit <app@example.com>")
+                             from_address="Homelab Kit <app@example.com>")
     message = email.build(settings, "sam@example.com", "Hi <b>", "plain", "<p>&lt;b&gt;</p>")
     email.send(settings, message)
     assert [entry[0] for entry in FakeSMTP.log] == ["connect", "starttls", "login", "send"]

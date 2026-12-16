@@ -1,4 +1,4 @@
-# HomelabKit background worker. Not a distributable package: it runs as a script from the repository root
+# Homelab Kit background worker. Not a distributable package: it runs as a script from the repository root
 # and imports the installed workspace packages.
 
 [tool.pytest.ini_options]

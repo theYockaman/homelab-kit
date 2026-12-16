@@ -37,11 +37,11 @@ const escapeHtml = (text: string): string =>
 
 /** The page shown when the API does not answer, as a `data:` URL. Retry reloads the app address. */
 export function offlinePage(app: URL, reason: string): string {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>HomelabKit · not connected</title>
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Homelab Kit · not connected</title>
 <meta name="color-scheme" content="light dark">
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem}
 code{background:#8882;padding:.1rem .3rem;border-radius:4px}a{color:#505ef0}</style></head><body>
-<h1>HomelabKit is not running</h1>
+<h1>Homelab Kit is not running</h1>
 <p>Nothing answered at <code>${escapeHtml(app.href)}</code> (${escapeHtml(reason)}).</p>
 <p>Start the API from the repository root, after building the web UI once:</p>
 <p><code>npm --prefix apps/web run build</code><br><code>uv run homelab-kit-api</code></p>

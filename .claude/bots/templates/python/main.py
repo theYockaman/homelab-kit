@@ -1,4 +1,4 @@
-"""Starting point for a shared HomelabKit bot."""
+"""Starting point for a shared Homelab Kit bot."""
 
 import os
 from pathlib import Path

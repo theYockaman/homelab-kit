@@ -5,7 +5,7 @@ completedColumns:
   - Done
 ---
 
-# HomelabKit
+# Homelab Kit
 
 ## Backlog
 

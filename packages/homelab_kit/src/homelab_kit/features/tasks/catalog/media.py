@@ -1,12 +1,9 @@
-"""Media tasks: qBittorrent, the Servarr apps (Sonarr, Radarr, Lidarr, Prowlarr), Jellyseerr, Jellyfin and
-PhotoPrism. From torrent-utility and homelab, with their bugs fixed: the right download for the host's CPU, apps
-under their own users in a shared ``media`` group, and data kept on uninstall unless you ask."""
+"""Media tasks: the media stack (qBittorrent, Sonarr, Radarr, Lidarr, Prowlarr and Seerr, run by media-kit in
+Docker), Jellyfin and PhotoPrism. Jellyfin and PhotoPrism come from the old ``homelab`` repository, with its bugs
+fixed: apps under their own users in a shared ``media`` group, and data kept on uninstall unless you ask."""
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import os
 import shlex
 from typing import ClassVar
 
@@ -20,6 +17,7 @@ from homelab_kit.features.tasks.catalog.base import (
     secret,
     service_status,
 )
+from homelab_kit.features.tasks.catalog.system import Docker, DockerParams
 from homelab_kit.remote.facts import Facts
 from homelab_kit.remote.steps import (
     Always,
@@ -33,7 +31,6 @@ from homelab_kit.remote.steps import (
     Group,
     RemoveFiles,
     Service,
-    Snap,
     Step,
     StepFailed,
     SystemUser,
@@ -42,6 +39,7 @@ from homelab_kit.remote.steps import (
 
 MEDIA_GROUP = "media"
 PATH = r"^/[A-Za-z0-9._/-]*$"
+USER = r"^[a-z_][a-z0-9_-]*$"
 
 
 def q(value: str) -> str:
@@ -49,255 +47,114 @@ def q(value: str) -> str:
     return shlex.quote(value)
 
 
-# ---------------------------------------------------------------------------------------------------- qBittorrent
+# ---------------------------------------------------------------------------------------------------- media stack
+
+MEDIA_KIT = "media-kit @ git+https://github.com/theYockaman/media-kit"
+MEDIA_KIT_BIN = "/usr/local/bin/media-kit"
+STACK_PORTS = (Port(port=8888, what="qBittorrent"), Port(port=8989, what="Sonarr"), Port(port=7878, what="Radarr"),
+               Port(port=8686, what="Lidarr"), Port(port=9696, what="Prowlarr"), Port(port=5055, what="Seerr"),
+               Port(port=6881, what="Torrent peers (TCP and UDP)"))
 
 
-def qbittorrent_password_hash(password: str, salt: bytes | None = None) -> str:
-    """qBittorrent's ``WebUI\\Password_PBKDF2`` value: PBKDF2-HMAC-SHA512, 100,000 rounds, 16-byte salt."""
-    salt = salt or os.urandom(16)
-    digest = hashlib.pbkdf2_hmac("sha512", password.encode(), salt, 100_000, dklen=64)
-    return f"@ByteArray({base64.b64encode(salt).decode()}:{base64.b64encode(digest).decode()})"
-
-
-class QbittorrentParams(BaseModel):
-    """qBittorrent options."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    downloads_dir: str = Field(default="/srv/media/downloads", title="Downloads folder", pattern=PATH)
-    webui_port: int = Field(default=8888, ge=1024, le=65535, title="Web UI port")
-    webui_username: str = Field(default="admin", title="Web UI user name", pattern=r"^[A-Za-z0-9._-]+$")
-    webui_password: SecretStr | None = Field(
-        default=None, title="Web UI password",
-        description="Set on first install only. Blank: qBittorrent makes a temporary one and logs it.")
-
-
-class PasswordParams(BaseModel):
-    """A new password."""
+class StackParams(BaseModel):
+    """Where the stack lives, who it runs as, and who can reach it."""
 
     model_config = ConfigDict(extra="forbid")
 
-    password: SecretStr = Field(title="New password", min_length=8)
+    user: str = Field(title="Run the apps as", pattern=USER,
+                      description="An account on the host. It owns the media folder, and the apps run with its IDs.")
+    folder: str = Field(default="/srv/media-stack", title="Stack folder", pattern=PATH,
+                        description="media-kit's compose.yaml and .env (with the apps' generated keys) go here.")
+    data_dir: str = Field(default="/srv/media", title="Media folder", pattern=PATH,
+                          description="Downloads (torrents/) and libraries (media/). Point Jellyfin at media/.")
+    open_to_network: bool = Field(default=False, title="Open the web pages to the network",
+                                  description="Off: only the host itself (or an SSH tunnel) can open them.")
+    package: str = Field(default=MEDIA_KIT, title="media-kit package", min_length=3,
+                         pattern=r"^[A-Za-z0-9 @:/._+=-]+$",
+                         description="What uv installs. The host must be able to fetch it (media-kit is private: "
+                                     "use a deploy key, or a wheel already on the host).")
 
 
-QBT_HOME = "/var/lib/qbittorrent"
-QBT_CONF = f"{QBT_HOME}/.config/qBittorrent/qBittorrent.conf"
+class StackFolderParams(BaseModel):
+    """Which stack to stop."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    folder: str = Field(default="/srv/media-stack", title="Stack folder", pattern=PATH)
 
 
-class Qbittorrent(Task):
-    """qbittorrent-nox as a service under its own user."""
+class MediaStack(Task):
+    """qBittorrent, Sonarr, Radarr, Lidarr, Prowlarr and Seerr, run and connected by media-kit in Docker.
 
-    id = "qbittorrent"
-    title = "qBittorrent"
+    media-kit owns the stack (it replaced torrent-utility); this task installs it on the host and calls it."""
+
+    id = "media-stack"
+    title = "Media stack (media-kit)"
     group = "Media"
-    summary = "Torrent client with a web UI (qbittorrent-nox), running as its own user."
-    ports = (Port(port=8888, what="Web UI (default)"),)
-    install_params = QbittorrentParams
-    extra_actions: ClassVar = {"set-password": ("Set the Web UI password", PasswordParams)}
+    summary = "qBittorrent, Sonarr, Radarr, Lidarr, Prowlarr and Seerr in Docker, set up and connected by media-kit."
+    ports = STACK_PORTS
+    install_params = StackParams
+    uninstall_params = StackFolderParams
     deletes_data_on_uninstall = True
-    notes = "Uninstalling keeps the downloads folder. \"Delete data\" removes qBittorrent's settings, not downloads."
+    notes = ("Replaces the old qBittorrent, Sonarr, Radarr, Lidarr, Prowlarr and Jellyseerr installers. App settings "
+             "live in Docker volumes; \"Delete data\" removes those volumes, never the media folder. Not tried on a "
+             "real host yet.")
 
     def steps(self, action: str, params: BaseModel, facts: Facts) -> list[Step]:
-        unit = "qbittorrent-nox.service"
         if action == "uninstall":
-            return [Service("qbittorrent-nox", running=False),
-                    RemoveFiles([f"/etc/systemd/system/{unit}"], title="Remove the service"),
-                    AptPackages(["qbittorrent-nox"], absent=True),
-                    RemoveFiles([QBT_HOME], title="Delete qBittorrent's settings", destructive=True)]
-        if action == "set-password":
-            assert isinstance(params, PasswordParams)
-            line = f'WebUI\\\\Password_PBKDF2="{qbittorrent_password_hash(secret(params.password))}"'
-            script = (f"test -f {QBT_CONF} || {{ echo 'qBittorrent has no settings file yet: install it first'; "
-                      f"exit 1; }}; systemctl stop qbittorrent-nox; "
-                      f"sed -i '/^WebUI\\\\Password_PBKDF2=/d' {QBT_CONF}; "
-                      f"sed -i '/^\\[Preferences\\]/a {line}' {QBT_CONF}; systemctl start qbittorrent-nox")
-            return [Always("Set the Web UI password and restart qBittorrent", script)]
-        assert isinstance(params, QbittorrentParams)
-        lines = ["[LegalNotice]", "Accepted=true", "", "[BitTorrent]",
-                 f"Session\\DefaultSavePath={params.downloads_dir}", "", "[Preferences]",
-                 f"Downloads\\SavePath={params.downloads_dir}", f"WebUI\\Port={params.webui_port}",
-                 f"WebUI\\Username={params.webui_username}"]
-        if params.webui_password:
-            lines.append(f'WebUI\\Password_PBKDF2="{qbittorrent_password_hash(secret(params.webui_password))}"')
-        service = f"""[Unit]
-Description=qBittorrent (homelab-kit)
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=qbittorrent
-Group={MEDIA_GROUP}
-UMask=0002
-ExecStart=/usr/bin/qbittorrent-nox --webui-port={params.webui_port}
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
-"""
-        return [
-            AptPackages(["qbittorrent-nox"]),
+            assert isinstance(params, StackFolderParams)
+            down = f"cd {q(params.folder)} && {MEDIA_KIT_BIN} stack down --dir {q(params.folder)}"
+            running = ("docker ps -q --filter label=com.docker.compose.project=$(sed -n 's/^STACK_NAME=//p' "
+                       f"{q(params.folder)}/.env 2>/dev/null | tail -n 1 | grep . || echo media-kit) | grep -q .")
+            return [
+                Command("Stop the media stack", test=f"! test -x {MEDIA_KIT_BIN} || ! {running}", run=down),
+                Command("Delete the apps' settings volumes (the media folder stays)", destructive=True,
+                        test=f"! test -f {q(params.folder)}/compose.yaml", run=f"{down} --purge && "
+                        f"rm -f {q(params.folder)}/compose.yaml {q(params.folder)}/.env"),
+                *(Firewall(rule, absent=True) for rule in self.firewall_rules()),
+            ]
+        assert isinstance(params, StackParams)
+        user, folder, data = q(params.user), q(params.folder), q(params.data_dir)
+        bind = "0.0.0.0" if params.open_to_network else "127.0.0.1"
+        sets = (f"--set DATA_DIR={data} --set MEDIA_BIND={bind} "
+                f"--set PUID=$(id -u {user}) --set PGID=$(getent group {MEDIA_GROUP} | cut -d: -f3)")
+        steps: list[Step] = [
+            *Docker().steps("install", DockerParams(), facts),
+            Command("Check that the account exists", test=f"id -u {user} >/dev/null",
+                    run=f"echo 'There is no account called {params.user} on this host' >&2; exit 1"),
             Group(MEDIA_GROUP),
-            SystemUser("qbittorrent", home=QBT_HOME, groups=[MEDIA_GROUP]),
-            Directory(params.downloads_dir, mode="2775", owner="qbittorrent", group=MEDIA_GROUP),
-            File(QBT_CONF, "\n".join(lines), mode="0600", owner="qbittorrent", group="qbittorrent",
-                 create_only=True, secret=True),
-            Unit(unit, service, notify="qbittorrent-nox"),
-            Service("qbittorrent-nox"),
-            Firewall(f"{params.webui_port}/tcp"),
+            Command(f"Add {params.user} to the {MEDIA_GROUP} group",
+                    test=f"id -nG {user} | tr ' ' '\\n' | grep -qx {MEDIA_GROUP}",
+                    run=f"usermod -aG {MEDIA_GROUP} {user}"),
+            Command("Install uv", test="test -x /usr/local/bin/uv",
+                    run="curl -LsSf https://astral.sh/uv/install.sh | "
+                        "env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh", timeout=600),
+            Command("Install media-kit", test=f"test -x {MEDIA_KIT_BIN}",
+                    run=(f"UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin /usr/local/bin/uv tool install "
+                         f"--force {q(params.package)}"), timeout=900),
+            Directory(params.folder, mode="0750"),
+            Directory(params.data_dir, mode="2775", owner=params.user, group=MEDIA_GROUP),
+            # media-kit's up is safe to repeat: it keeps an existing .env (its --set values only seed a new one),
+            # starts what isn't running and re-wires the apps.
+            Always("Start the stack and connect the apps (media-kit stack up)",
+                   f"cd {folder} && {MEDIA_KIT_BIN} stack up --dir {folder} {sets}"),
         ]
+        if params.open_to_network:
+            steps += [Firewall(rule) for rule in self.firewall_rules()]
+        else:
+            steps += [Firewall("6881/tcp"), Firewall("6881/udp")]
+        return steps
+
+    @staticmethod
+    def firewall_rules() -> list[str]:
+        return [f"{port.port}/tcp" for port in STACK_PORTS] + ["6881/udp"]
 
     async def status(self, ctx: Context) -> Status:
-        return await service_status(ctx, "qbittorrent-nox", package="qbittorrent-nox")
-
-
-# ---------------------------------------------------------------------------------------------------- Servarr
-
-SERVARR_ARCH = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64", "armhf": "arm"}
-
-
-class ServarrParams(BaseModel):
-    """Where the app keeps its database and settings."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    data_dir: str = Field(default="", title="Data folder", description="Blank: /var/lib/<app>", pattern=r"^$|" + PATH)
-
-
-class Servarr(Task):
-    """One of the *arr apps, installed the way the Servarr wiki does it: the release for this CPU in /opt/<App>,
-    its own user in the media group, and a systemd unit."""
-
-    app: ClassVar[str]           # "Sonarr"
-    url: ClassVar[str]           # with {arch}
-    group = "Media"
-    install_params = ServarrParams
-    deletes_data_on_uninstall = True
-
-    @property
-    def user(self) -> str:
-        return self.app.lower()
-
-    def data_dir(self, params: BaseModel) -> str:
-        return getattr(params, "data_dir", "") or f"/var/lib/{self.user}"
-
-    def steps(self, action: str, params: BaseModel, facts: Facts) -> list[Step]:
-        unit = f"{self.user}.service"
-        if action == "uninstall":
-            return [Service(self.user, running=False),
-                    RemoveFiles([f"/etc/systemd/system/{unit}", f"/opt/{self.app}"],
-                                title=f"Remove {self.app} and its service"),
-                    RemoveFiles([f"/var/lib/{self.user}"], title=f"Delete {self.app}'s database and settings",
-                                destructive=True)]
-        arch = SERVARR_ARCH.get(facts.arch)
-        if arch is None:
-            raise StepFailed(f"{self.app} has no build for this CPU ({facts.arch})")
-        data = self.data_dir(params)
-        url = self.url.format(arch=arch)
-        binary = f"/opt/{self.app}/{self.app}"
-        service = f"""[Unit]
-Description={self.app} (homelab-kit)
-After=syslog.target network.target
-
-[Service]
-User={self.user}
-Group={MEDIA_GROUP}
-UMask=0002
-Type=simple
-ExecStart={binary} -nobrowser -data={data}
-TimeoutStopSec=20
-KillMode=process
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
-"""
-        return [
-            AptPackages(["curl", "sqlite3"]),
-            Group(MEDIA_GROUP),
-            SystemUser(self.user, groups=[MEDIA_GROUP]),
-            Directory(data, mode="0775", owner=self.user, group=MEDIA_GROUP),
-            Command(f"Download {self.app} for {arch} to /opt/{self.app}", test=f"test -x {q(binary)}",
-                    run=(f"tmp=$(mktemp -d) && curl -fsSL -o \"$tmp/app.tar.gz\" {q(url)} && "
-                         f"tar -xzf \"$tmp/app.tar.gz\" -C \"$tmp\" && rm -rf /opt/{self.app} && "
-                         f"mv \"$tmp/{self.app}\" /opt/{self.app} && "
-                         f"chown -R {self.user}:{MEDIA_GROUP} /opt/{self.app}; status=$?; rm -rf \"$tmp\"; "
-                         "exit $status"), timeout=900),
-            Unit(unit, service, notify=self.user),
-            Service(self.user),
-            *[Firewall(f"{port.port}/{port.protocol}") for port in self.ports],
-        ]
-
-    async def status(self, ctx: Context) -> Status:
-        return await service_status(ctx, self.user, path=f"/opt/{self.app}/{self.app}")
-
-
-class Sonarr(Servarr):
-    id = "sonarr"
-    title = "Sonarr"
-    app = "Sonarr"
-    summary = "TV series manager (Sonarr v4)."
-    url = "https://services.sonarr.tv/v1/download/main/latest?version=4&os=linux&arch={arch}"
-    ports = (Port(port=8989, what="Web UI"),)
-
-
-class Radarr(Servarr):
-    id = "radarr"
-    title = "Radarr"
-    app = "Radarr"
-    summary = "Movie manager."
-    url = "https://radarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch={arch}"
-    ports = (Port(port=7878, what="Web UI"),)
-
-
-class Lidarr(Servarr):
-    id = "lidarr"
-    title = "Lidarr"
-    app = "Lidarr"
-    summary = "Music manager."
-    url = "https://lidarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch={arch}"
-    ports = (Port(port=8686, what="Web UI"),)
-
-
-class Prowlarr(Servarr):
-    id = "prowlarr"
-    title = "Prowlarr"
-    app = "Prowlarr"
-    summary = "Indexer manager for the other *arr apps."
-    url = "https://prowlarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch={arch}"
-    ports = (Port(port=9696, what="Web UI"),)
-
-
-# ---------------------------------------------------------------------------------------------------- Jellyseerr
-
-
-class Jellyseerr(Task):
-    """Jellyseerr from its snap: the old script built it from source as root and removed the distro's Node.js."""
-
-    id = "jellyseerr"
-    title = "Jellyseerr"
-    group = "Media"
-    summary = "Request manager for Jellyfin, from the jellyseerr snap."
-    ports = (Port(port=5055, what="Web UI"),)
-    deletes_data_on_uninstall = True
-    notes = "Installs the snap instead of building from source. Not tried on a real host yet."
-
-    def steps(self, action: str, params: BaseModel, facts: Facts) -> list[Step]:
-        if action == "uninstall":
-            # The purge is destructive, so it only runs with "Delete data"; otherwise the plain removal does.
-            return [Snap("jellyseerr", absent=True, purge=True), Snap("jellyseerr", absent=True),
-                    Firewall("5055/tcp", absent=True)]
-        return [AptPackages(["snapd"]), Snap("jellyseerr"), Firewall("5055/tcp")]
-
-    async def status(self, ctx: Context) -> Status:
-        listed = await ctx.read("snap list jellyseerr 2>/dev/null", sudo=False)
-        rows = listed.splitlines()
-        installed = len(rows) > 1
-        version = rows[1].split()[1] if installed and len(rows[1].split()) > 1 else None
+        installed = await ctx.test(f"test -x {MEDIA_KIT_BIN}", sudo=False)
         running = None
         if installed:
-            services = await ctx.read("snap services jellyseerr 2>/dev/null", sudo=False)
-            running = " active" in services
-        return Status(installed=installed, running=running, version=version)
+            running = await ctx.test("docker ps -q --filter label=com.docker.compose.project=media-kit | grep -q .")
+        return Status(installed=installed, running=running)
 
 
 # ---------------------------------------------------------------------------------------------------- Jellyfin
@@ -468,4 +325,4 @@ WantedBy=multi-user.target
         return await service_status(ctx, "photoprism", package="photoprism")
 
 
-TASKS = (Qbittorrent(), Sonarr(), Radarr(), Lidarr(), Prowlarr(), Jellyseerr(), Jellyfin(), Photoprism())
+TASKS = (MediaStack(), Jellyfin(), Photoprism())

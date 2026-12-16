@@ -1,4 +1,4 @@
-# HomelabKit container image. Build from the repository root:
+# Homelab Kit container image. Build from the repository root:
 #
 #   docker build -f infra/Dockerfile -t homelab-kit-api .                    # the API, serving the built web UI
 #   docker build -f infra/Dockerfile --target web-dev -t homelab-kit-web .   # the Vite dev server
@@ -24,6 +24,8 @@ RUN npm run build
 # ---- API ----------------------------------------------------------------------------------------
 FROM python:3.12-slim AS api
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /bin/uv
+# ping for the network tools (SSH itself is Python's asyncssh, so no ssh client is needed).
+RUN apt-get update && apt-get install -y --no-install-recommends iputils-ping && rm -rf /var/lib/apt/lists/*
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
@@ -62,7 +64,7 @@ ENV HOMELAB_KIT_ROOT=/app \
     HOMELAB_KIT_ENV=prod \
     HOMELAB_KIT_USE_LOCAL_CONFIG=false \
     HOMELAB_KIT_API_HOST=0.0.0.0 \
-    HOMELAB_KIT_API_PORT=8150
+    HOMELAB_KIT_API_PORT=8150     HOMELAB_KIT_IN_DOCKER=1
 VOLUME ["/app/var"]
 EXPOSE 8150
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \

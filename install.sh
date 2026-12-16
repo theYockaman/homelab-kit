@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install HomelabKit in Docker on this computer. Safe to run again. From any folder:
+# Install Homelab Kit in Docker on this computer. Safe to run again. From any folder:
 #   ./install.sh              the database is SQLite, in the homelab-kit-var volume
 #   ./install.sh --postgres   Postgres instead (first install only): puts a random password in infra/.env
 # It builds the image, makes the first admin (it asks for a name, the container asks for the password), starts
@@ -7,7 +7,7 @@
 # Run on an app that's already installed, it backs the database up first. For a new version, use ./update.sh.
 set -e
 cd "$(dirname "$0")"
-cli() { ./compose.sh run --rm -T api python -m homelab_kit.core.cli "$@"; }
+cli() { ./compose.sh run --rm -T api python -m homelab_kit.core.cli "$@" </dev/null; }  # no stdin: it would eat piped answers
 # The last NAME= line of infra/.env, without quotes or Windows line endings; empty if there is none.
 env_value() { [ -f infra/.env ] && sed -n "s/^$1=//p" infra/.env | tail -n 1 | tr -d "\r\"'" || true; }
 
@@ -45,7 +45,7 @@ if [ "$postgres" = 1 ]; then
     ?*) echo "HOMELAB_KIT_DATABASE_URL is already set to something else. See infra/README.md, \"Postgres\"." >&2; exit 1 ;;
     *)
       if [ "$fresh" = 0 ]; then
-        echo "This computer already has a HomelabKit database on SQLite. Moving to Postgres would leave its data behind;" >&2
+        echo "This computer already has a Homelab Kit database on SQLite. Moving to Postgres would leave its data behind;" >&2
         echo "see infra/README.md, \"Postgres\"." >&2
         exit 1
       fi
@@ -60,6 +60,20 @@ if [ "$postgres" = 1 ]; then
       echo "Wrote a random Postgres password to infra/.env (only you can read the file)."
       url=postgresql ;;
   esac
+fi
+
+# The key that encrypts host passwords and the app's SSH key (var/data/secrets.enc in the volume). New installs only:
+# an older one already has its key file in the volume.
+if [ "$fresh" = 1 ] && [ -z "${HOMELAB_KIT_SECRET_KEY-$(env_value HOMELAB_KIT_SECRET_KEY)}" ]; then
+  key="$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '\n')"
+  (
+    umask 077
+    if [ -s infra/.env ] && [ -n "$(tail -c1 infra/.env)" ]; then echo >> infra/.env; fi
+    echo "HOMELAB_KIT_SECRET_KEY=$key" >> infra/.env
+  )
+  chmod 600 infra/.env
+  echo "Wrote a random key for saved host passwords to infra/.env (only you can read the file). Keep a copy:"
+  echo "without it, the saved passwords in a backup of the volume cannot be read."
 fi
 
 if [ "$fresh" = 0 ]; then
@@ -93,7 +107,7 @@ fi
 port="${HOMELAB_KIT_API_PORT:-$(env_value HOMELAB_KIT_API_PORT)}"
 port="${port:-8150}"
 echo
-echo "Done. Open http://127.0.0.1:$port and sign in as the admin; add everyone else on the Users page."
+echo "Done. Open http://127.0.0.1:$port and sign in as the admin; add everyone else on the People page."
 echo "It answers on this computer only. To use it from your other devices, see infra/README.md,"
 echo "\"Run it on a Mac for your tailnet\" (tailscale serve --bg http://127.0.0.1:$port)."
 if [ -z "${HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST-$(env_value HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST)}" ]; then

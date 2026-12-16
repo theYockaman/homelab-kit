@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "homelab-kit-cli"
 version = "0.1.0"
-description = "Terminal client for HomelabKit: a thin HTTP client of homelab-kit-api (port 8150)"
+description = "Terminal client for Homelab Kit: a thin HTTP client of homelab-kit-api (port 8150)"
 requires-python = ">=3.11"
 dependencies = ["httpx>=0.29.0,<1"]
 

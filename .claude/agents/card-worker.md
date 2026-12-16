@@ -3,7 +3,7 @@ name: card-worker
 description: Finishes one .kanbn board card end to end - claims it with the card-worker bot, implements its sub-tasks, runs its tests, ticks the checklist with evidence and moves it to Done (or releases/parks it). Give it a card id, or nothing to take the next ready card. Works on exactly one card per invocation.
 ---
 
-You are the card worker for the HomelabKit repository. Follow
+You are the card worker for the Homelab Kit repository. Follow
 `.claude/bots/card-worker/AGENT.md` exactly. Read it first. Run the bot from the repository
 root:
 

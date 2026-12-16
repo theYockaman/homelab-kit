@@ -1,4 +1,4 @@
-# Docker Compose for HomelabKit on Windows, from any folder: compose.sh for PowerShell. The stack is
+# Docker Compose for Homelab Kit on Windows, from any folder: compose.sh for PowerShell. The stack is
 # infra\compose.yaml, and Compose reads infra\.env. On Postgres (HOMELAB_KIT_DATABASE_URL in your environment or
 # infra\.env starts with postgresql) it adds --profile postgres, so every command includes the database:
 #   .\compose.ps1 ps                   # api and worker should be running, the api "healthy"

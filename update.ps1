@@ -1,4 +1,4 @@
-# Install a new version of HomelabKit in Docker on Windows: update.sh for PowerShell. Run it after the new files are in
+# Install a new version of Homelab Kit in Docker on Windows: update.sh for PowerShell. Run it after the new files are in
 # place (git pull, or a new copy). If Windows says running scripts is disabled, run it as
 #   powershell -ExecutionPolicy Bypass -File .\update.ps1
 # 1. Builds the new version. The running app keeps working meanwhile.
@@ -42,7 +42,7 @@ Assert-LastCommand
 $state = Invoke-Cli db current
 Assert-LastCommand
 if (($state -join "`n") -like '*database at None*') {
-    Stop-Update "HomelabKit isn't installed here yet. Run .\install.ps1 first."
+    Stop-Update "Homelab Kit isn't installed here yet. Run .\install.ps1 first."
 }
 
 Write-Host 'Stopping the API and the worker...'

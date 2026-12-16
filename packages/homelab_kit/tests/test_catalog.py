@@ -17,7 +17,6 @@ from homelab_kit.features.tasks.catalog.files import (
     set_block,
     share_block,
 )
-from homelab_kit.features.tasks.catalog.media import qbittorrent_password_hash
 from homelab_kit.features.tasks.catalog.network import (
     COMPOSE,
     StackParams,
@@ -26,7 +25,7 @@ from homelab_kit.features.tasks.catalog.network import (
     stack_env,
 )
 from homelab_kit.remote.facts import parse
-from homelab_kit.remote.steps import Always, AptRepository, Command, File, StepFailed
+from homelab_kit.remote.steps import Always, AptRepository, Command, File, Firewall, StepFailed
 
 FACTS = parse("os_id=ubuntu\nos_version=24.04\ncodename=noble\narch=amd64\nhas_apt-get=1\nhas_docker=1\n"
               "systemd_running=1\ntailscale_ip=100.64.1.2")
@@ -39,7 +38,7 @@ SAMPLE: dict[str, dict] = {
     "backup-job": {"sources": ["/srv/share"]},
     "jellyfin:restore": {"archive": "/srv/backups/jellyfin/jellyfin-2026-12-01-030000.tar.gz"},
     "backup-job:restore": {"snapshot": "2026-12-13_030000", "source": "/srv/share", "target": "/srv/restored"},
-    "qbittorrent:set-password": {"password": "new-password"},
+    "media-stack": {"user": "pi"},
 }
 
 
@@ -61,29 +60,32 @@ def test_every_action_builds_steps(task_id: str) -> None:
 
 
 def test_all_old_menu_items_are_covered() -> None:
-    old = {"qbittorrent", "sonarr", "radarr", "lidarr", "prowlarr", "jellyseerr", "jellyfin", "photoprism",
+    old = {"media-stack", "jellyfin", "photoprism",
            "samba-share", "filebrowser", "nextcloud", "backup-job", "python", "ssh-server", "static-ip",
            "tailscale", "tailscale-stack", "nordvpn"}
     assert old <= set(catalog.TASKS)
 
 
-def test_servarr_downloads_match_the_cpu() -> None:
-    def url(arch: str) -> str:
-        facts = FACTS.model_copy(update={"arch": arch})
-        steps = catalog.get("radarr").steps("install", params_for("radarr", "install"), facts)
-        return next(s.run for s in steps if isinstance(s, Command) and "Download" in s.title)
+def test_media_stack_calls_media_kit_and_stays_private_by_default() -> None:
+    task = catalog.get("media-stack")
+    steps = task.steps("install", params_for("media-stack", "install"), FACTS)
+    up = next(s for s in steps if isinstance(s, Always) and "stack up" in s.run)
+    assert "--set MEDIA_BIND=127.0.0.1" in up.run and "--set DATA_DIR=/srv/media" in up.run
+    assert "PUID=$(id -u pi)" in up.run
+    assert {s.rule for s in steps if isinstance(s, Firewall)} == {"6881/tcp", "6881/udp"}
+    opened = task.steps("install", task.params_model("install").model_validate({"user": "pi", "open_to_network": True}),
+                        FACTS)
+    assert "--set MEDIA_BIND=0.0.0.0" in next(s.run for s in opened if isinstance(s, Always))
+    assert "8989/tcp" in {s.rule for s in opened if isinstance(s, Firewall)}
+    with pytest.raises(ValidationError):
+        task.params_model("install").model_validate({"user": "pi; rm -rf /"})
 
-    assert "arch=x64" in url("amd64") and "arch=arm64" in url("arm64") and "arch=arm" in url("armhf")
-    with pytest.raises(StepFailed):
-        url("riscv64")
 
-
-def test_qbittorrent_password_hash_is_pbkdf2_sha512() -> None:
-    value = qbittorrent_password_hash("adminadmin", salt=b"0123456789abcdef")
-    salt_b64, digest_b64 = value.removeprefix("@ByteArray(").removesuffix(")").split(":")
-    assert base64.b64decode(salt_b64) == b"0123456789abcdef"
-    expected = hashlib.pbkdf2_hmac("sha512", b"adminadmin", b"0123456789abcdef", 100_000, dklen=64)
-    assert base64.b64decode(digest_b64) == expected
+def test_media_stack_uninstall_keeps_settings_unless_asked() -> None:
+    steps = catalog.get("media-stack").steps("uninstall", params_for("media-stack", "uninstall"), FACTS)
+    purge = [s for s in steps if isinstance(s, Command) and "--purge" in s.run]
+    assert len(purge) == 1 and purge[0].destructive
+    assert not any("rm -rf" in getattr(s, "run", "") for s in steps)
 
 
 def test_samba_share_is_safe() -> None:

@@ -1,6 +1,6 @@
 # Application configuration
 
-HomelabKit reads TOML files in this folder. There are no `.env` files.
+Homelab Kit reads TOML files in this folder. There are no `.env` files.
 
 | File | Purpose |
 | --- | --- |

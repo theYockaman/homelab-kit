@@ -1,5 +1,5 @@
 #!/bin/sh
-# Docker Compose for HomelabKit, from any folder. The stack is infra/compose.yaml, and Compose reads infra/.env.
+# Docker Compose for Homelab Kit, from any folder. The stack is infra/compose.yaml, and Compose reads infra/.env.
 # On Postgres (HOMELAB_KIT_DATABASE_URL in your shell or infra/.env starts with postgresql) it adds
 # --profile postgres, so every command includes the database. For example:
 #   ./compose.sh ps                   # api and worker should be running, the api "healthy"

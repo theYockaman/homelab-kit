@@ -1,4 +1,4 @@
-# Install HomelabKit in Docker on this Windows computer: install.sh for PowerShell. Safe to run again. From this folder:
+# Install Homelab Kit in Docker on this Windows computer: install.sh for PowerShell. Safe to run again. From this folder:
 #   .\install.ps1              the database is SQLite, in the homelab-kit-var volume
 #   .\install.ps1 --postgres   Postgres instead (first install only): puts a random password in infra\.env
 # If Windows says running scripts is disabled, run it as: powershell -ExecutionPolicy Bypass -File .\install.ps1
@@ -94,7 +94,7 @@ if ($postgres) {
     } elseif ($url) {
         Stop-Install "HOMELAB_KIT_DATABASE_URL is already set to something else. See infra/README.md, `"Postgres`"."
     } elseif (-not $fresh) {
-        Stop-Install ("This computer already has a HomelabKit database on SQLite. Moving to Postgres would leave its " +
+        Stop-Install ("This computer already has a Homelab Kit database on SQLite. Moving to Postgres would leave its " +
                       "data behind;`nsee infra/README.md, `"Postgres`".")
     } else {
         $bytes = New-Object byte[] 32
@@ -121,6 +121,29 @@ if ($postgres) {
         Write-Host 'Wrote a random Postgres password to infra\.env (only you can read the file).'
         $url = 'postgresql'
     }
+}
+
+# The key that encrypts host passwords and the app's SSH key (var/data/secrets.enc in the volume). New installs only:
+# an older one already has its key file in the volume.
+if ($fresh -and -not (Get-Setting 'HOMELAB_KIT_SECRET_KEY')) {
+    $bytes = New-Object byte[] 32
+    $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $random.GetBytes($bytes)
+    $random.Dispose()
+    $key = [Convert]::ToBase64String($bytes).Replace('+', '-').Replace('/', '_')
+    $existing = ''
+    if (Test-Path -LiteralPath $envFile) { $existing = [System.IO.File]::ReadAllText($envFile) }
+    $text = ''
+    if ($existing -and -not $existing.EndsWith("`n")) { $text = "`n" }
+    $text += "HOMELAB_KIT_SECRET_KEY=$key" + "`n"
+    try {
+        [System.IO.File]::AppendAllText($envFile, $text, (New-Object System.Text.UTF8Encoding($false)))
+    } catch {
+        Stop-Install "Couldn't write infra\.env: $($_.Exception.Message)"
+    }
+    Protect-EnvFile
+    Write-Host 'Wrote a random key for saved host passwords to infra\.env (only you can read the file). Keep a copy:'
+    Write-Host 'without it, the saved passwords in a backup of the volume cannot be read.'
 }
 
 if (-not $fresh) {
@@ -152,7 +175,7 @@ if ($LASTEXITCODE -ne 0) {
 $port = Get-Setting 'HOMELAB_KIT_API_PORT'
 if (-not $port) { $port = '8150' }
 Write-Host ''
-Write-Host "Done. Open http://127.0.0.1:$port and sign in as the admin; add everyone else on the Users page."
+Write-Host "Done. Open http://127.0.0.1:$port and sign in as the admin; add everyone else on the People page."
 Write-Host 'It answers on this computer only. To use it from your other devices, see infra/README.md,'
 Write-Host "`"Run it on a Mac for your tailnet`" (tailscale serve --bg http://127.0.0.1:$port)."
 if (-not (Get-Setting 'HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST')) {

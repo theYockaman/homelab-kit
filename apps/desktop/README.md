@@ -13,7 +13,7 @@ npm --prefix apps/web run build && uv run homelab-kit-api   # the API, serving t
 cd apps/desktop
 npm install                                          # if Electron's binary is missing: node node_modules/electron/install.js
 npm start                                            # compile src/ to dist/, open the window
-HOMELAB_KIT_URL=https://homelab_kit.example.com npm start        # a different server
+HOMELAB_KIT_URL=https://homelab-kit.example.com npm start        # a different server
 npm run check                                        # tsc, then vitest
 npm run smoke                                        # launch hidden, print what loaded, quit (exit 1 if it failed)
 ```

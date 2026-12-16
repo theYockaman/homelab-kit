@@ -24,7 +24,8 @@ The servers you manage need Ubuntu or Debian, SSH, and an account that can use `
    ```
 
    If Windows says running scripts is disabled: `powershell -ExecutionPolicy Bypass -File .\install.ps1`.
-3. Type a name and a password for the first admin when asked, then open http://127.0.0.1:8150.
+3. When it says Done, open the address it prints (http://127.0.0.1:8150/setup) and make the first admin there (see
+   [The first admin](#the-first-admin)).
 
 It writes a random key to `infra\.env` (readable only by you) that encrypts saved host passwords. Keep a copy of that
 file somewhere safe: a backup of the volume is no use without it.
@@ -39,7 +40,7 @@ file somewhere safe: a backup of the volume is no use without it.
    .\install-local.ps1
    ```
 
-3. Type a name and a password for the first admin, then open http://127.0.0.1:8150.
+3. When it says Done, open the address it prints (http://127.0.0.1:8150/setup) and make the first admin there.
 
 It starts by itself when you sign in to Windows (a Task Scheduler task called "Homelab Kit"), and logs to
 `var\logs`. Saved host passwords and the app's SSH key go to Windows Credential Manager (under "homelab-kit").
@@ -56,14 +57,14 @@ It starts by itself when you sign in to Windows (a Task Scheduler task called "H
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
 2. In Terminal, in this folder: `./install.sh`
-3. Type a name and a password for the first admin, then open http://127.0.0.1:8150.
+3. When it says Done, open the address it prints (http://127.0.0.1:8150/setup) and make the first admin there.
 
 ### Directly
 
 1. Install uv (`curl -LsSf https://astral.sh/uv/install.sh | sh`, or `brew install uv`) and Node.js
    (`brew install node`, or from https://nodejs.org).
 2. In this folder: `./install-local.sh`
-3. Type a name and a password for the first admin, then open http://127.0.0.1:8150.
+3. When it says Done, open the address it prints (http://127.0.0.1:8150/setup) and make the first admin there.
 
 It starts when you sign in (launchd: `com.homelab-kit.api` and `com.homelab-kit.worker` in
 `~/Library/LaunchAgents`), and logs to `var/logs`. Saved passwords go to your login Keychain. Remove it with
@@ -76,14 +77,14 @@ It starts when you sign in (launchd: `com.homelab-kit.api` and `com.homelab-kit.
 1. Install Docker Engine with the Compose plugin (https://docs.docker.com/engine/install/), and make sure your user
    can run `docker` (or use `sudo`).
 2. In this folder: `./install.sh`
-3. Type a name and a password for the first admin, then open http://127.0.0.1:8150.
+3. When it says Done, open the address it prints (http://127.0.0.1:8150/setup) and make the first admin there.
 
 ### Directly
 
 1. Install uv (`curl -LsSf https://astral.sh/uv/install.sh | sh`) and Node.js 20+ (from your distribution, NodeSource,
    or https://nodejs.org).
 2. In this folder: `./install-local.sh`
-3. Type a name and a password for the first admin, then open http://127.0.0.1:8150.
+3. When it says Done, open the address it prints (http://127.0.0.1:8150/setup) and make the first admin there.
 
 It runs as two systemd user services, `homelab-kit-api` and `homelab-kit-worker`
 (`systemctl --user status homelab-kit-api`, logs with `journalctl --user -u homelab-kit-api`). To keep it running
@@ -95,6 +96,25 @@ go to `var/data/secrets.enc`, encrypted with `var/data/secret.key` (readable onl
 `HOMELAB_KIT_SECRET_KEY` if you set it.
 
 Remove it with `./install-local.sh --uninstall`.
+
+## The first admin
+
+The installers ask nothing. A new install starts with no accounts and a **setup wizard** at
+http://127.0.0.1:8150/setup; every page goes there until it's done. It asks for:
+
+1. **The setup code**, a one-time code like `ABCD-EFGH-JKLM` that proves you can see the server. The installer prints
+   it at the end. To find it again:
+   - Docker: `./compose.sh logs api` (Windows: `.\compose.ps1 logs api`), or
+     `./compose.sh exec api python -m homelab_kit.core.cli setup code`.
+   - Directly: `var/data/setup-code.txt`, `var/logs`, or `uv run homelab_kit setup code`.
+2. **The admin's name and password** (at least 12 characters).
+3. **The app's name, time zone, and who can join**: invite only (admins add people on the People page; the
+   default), open (anyone who can reach the app makes their own read-only account), or off.
+4. **Notification links** (optional): the address people use to reach the app, for links in emails.
+
+Finishing signs you in, and the code stops working for good. On a machine with no browser, make the admin from a
+terminal instead, which also closes the wizard: `uv run homelab_kit users create-admin <you>` (or
+`./compose.sh run --rm api python -m homelab_kit.core.cli users create-admin <you>` in Docker).
 
 ## Updating
 
@@ -117,5 +137,5 @@ Remove it with `./install-local.sh --uninstall`.
 - **Uninstalling leaves saved passwords in your keychain** (installed directly). Delete the "homelab-kit" entries
   yourself: Windows Credential Manager (`cmdkey /list | findstr homelab-kit`), Keychain Access on a Mac, or Seahorse
   on Linux.
-- **Forgot the admin password**: `uv run homelab_kit users set-password <name>` (directly), or
-  `./compose.sh run --rm api python -m homelab_kit.core.cli users set-password <name>` (Docker).
+- **Forgot the admin password**: `uv run homelab_kit users reset-password <name>` (directly), or
+  `./compose.sh run --rm api python -m homelab_kit.core.cli users reset-password <name>` (Docker).

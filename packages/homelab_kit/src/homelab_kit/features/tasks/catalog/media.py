@@ -97,8 +97,10 @@ class MediaStack(Task):
     uninstall_params = StackFolderParams
     deletes_data_on_uninstall = True
     notes = ("Replaces the old qBittorrent, Sonarr, Radarr, Lidarr, Prowlarr and Jellyseerr installers. App settings "
-             "live in Docker volumes; \"Delete data\" removes those volumes, never the media folder. Not tried on a "
-             "real host yet.")
+             "live in Docker volumes; \"Delete data\" removes those volumes, never the media folder. The media folder, "
+             "open to the network and the account are set when the stack is first made: to change them later, edit "
+             "DATA_DIR, MEDIA_BIND, PUID or PGID in <stack folder>/.env and run Install again (never delete that "
+             "file: the apps' passwords and API keys are in it). Not tried on a real host yet.")
 
     def steps(self, action: str, params: BaseModel, facts: Facts) -> list[Step]:
         if action == "uninstall":
@@ -134,10 +136,11 @@ class MediaStack(Task):
                          f"--force {q(params.package)}"), timeout=900),
             Directory(params.folder, mode="0750"),
             Directory(params.data_dir, mode="2775", owner=params.user, group=MEDIA_GROUP),
-            # media-kit's up is safe to repeat: it keeps an existing .env (its --set values only seed a new one),
-            # starts what isn't running and re-wires the apps.
+            # media-kit's up is safe to repeat: it keeps an existing .env (its --set values only seed a new one, and
+            # it says so when it ignores them), starts what isn't running and re-wires the apps (0 changes when
+            # nothing changed). It waits for the apps on the first run; 600 s leaves room for a slow host.
             Always("Start the stack and connect the apps (media-kit stack up)",
-                   f"cd {folder} && {MEDIA_KIT_BIN} stack up --dir {folder} {sets}"),
+                   f"cd {folder} && {MEDIA_KIT_BIN} stack up --dir {folder} --timeout 600 {sets}"),
         ]
         if params.open_to_network:
             steps += [Firewall(rule) for rule in self.firewall_rules()]

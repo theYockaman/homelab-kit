@@ -2,9 +2,11 @@
 # Install Homelab Kit in Docker on this computer. Safe to run again. From any folder:
 #   ./install.sh              the database is SQLite, in the homelab-kit-var volume
 #   ./install.sh --postgres   Postgres instead (first install only): puts a random password in infra/.env
-# It builds the image, makes the first admin (it asks for a name, the container asks for the password), starts
-# the API, web UI and worker, and waits until they answer. It never replaces infra/.env, a database or an admin.
+# It builds the image, starts the API, web UI and worker, and waits until they answer. On a new install it ends by
+# printing the address and the one-time setup code: you make the first admin in the browser, in the setup wizard.
+# It never replaces infra/.env, a database or an admin, and it asks nothing.
 # Run on an app that's already installed, it backs the database up first. For a new version, use ./update.sh.
+# Headless (no browser)? After it finishes: ./compose.sh exec api python -m homelab_kit.core.cli users create-admin <you>
 set -e
 cd "$(dirname "$0")"
 cli() { ./compose.sh run --rm -T api python -m homelab_kit.core.cli "$@" </dev/null; }  # no stdin: it would eat piped answers
@@ -81,22 +83,6 @@ if [ "$fresh" = 0 ]; then
   cli backup now --label pre-install
 fi
 
-if cli users list | grep -q ' admin$'; then
-  echo "An admin already exists."
-else
-  printf "Username for the first admin: "
-  read -r admin || true
-  if [ -z "$admin" ]; then
-    echo "No username given. Run this again and type one." >&2
-    exit 1
-  fi
-  echo "Now choose their password (at least 12 characters). It isn't shown as you type."
-  if ! ./compose.sh run --rm api python -m homelab_kit.core.cli users create-admin "$admin"; then
-    echo "No admin was made. Run this again to try once more." >&2
-    exit 1
-  fi
-fi
-
 echo "Starting the API, the web UI and the worker (this can take half a minute)..."
 if ! ./compose.sh up -d --wait; then
   echo "It didn't start. If the message above says a port is already in use, another copy is running there," >&2
@@ -107,7 +93,17 @@ fi
 port="${HOMELAB_KIT_API_PORT:-$(env_value HOMELAB_KIT_API_PORT)}"
 port="${port:-8150}"
 echo
-echo "Done. Open http://127.0.0.1:$port and sign in as the admin; add everyone else on the People page."
+# Exit 0 with the code while setup is needed; 1 once an admin exists. The code is in the API's log too.
+if code="$(./compose.sh exec -T api python -m homelab_kit.core.cli setup code 2>/dev/null)"; then
+  echo "Done. To finish, open http://127.0.0.1:$port/setup and make the first admin there."
+  echo "The setup wizard asks for this one-time code:"
+  echo
+  echo "    $code"
+  echo
+  echo "(It's also in the API's log: ./compose.sh logs api. It stops working once the admin exists.)"
+else
+  echo "Done. Open http://127.0.0.1:$port and sign in as an admin; add everyone else on the People page."
+fi
 echo "It answers on this computer only. To use it from your other devices, see infra/README.md,"
 echo "\"Run it on a Mac for your tailnet\" (tailscale serve --bg http://127.0.0.1:$port)."
 if [ -z "${HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST-$(env_value HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST)}" ]; then

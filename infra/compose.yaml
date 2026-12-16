@@ -2,14 +2,14 @@
 # Windows). By hand:
 #
 #   docker compose -f infra/compose.yaml build
-#   docker compose -f infra/compose.yaml run --rm api python -m homelab_kit.core.cli users create-admin <you>   # once
 #   docker compose -f infra/compose.yaml up -d              # API + built web UI on http://127.0.0.1:8150
+#   docker compose -f infra/compose.yaml logs api           # the setup code for http://127.0.0.1:8150/setup
 #   docker compose -f infra/compose.yaml --profile dev up   # adds Vite hot reload on http://127.0.0.1:5200
 #
 # Postgres instead of SQLite (infra/README.md, "Postgres"): set HOMELAB_KIT_DB_PASSWORD and HOMELAB_KIT_DATABASE_URL, then
 #   docker compose -f infra/compose.yaml --profile postgres up --build
 #
-# The API listens on 0.0.0.0 inside the container, so it won't start until an admin exists (the run above).
+# Until an admin exists, the API prints a one-time setup code to its log; the setup wizard at /setup asks for it.
 # Ports bind to 127.0.0.1 only. Change the host side of "ports" to expose them on your network.
 name: homelab-kit
 

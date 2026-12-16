@@ -25,7 +25,8 @@ It replaces the old Bash menu (`ubuntu/`), and takes over Jellyfin and PhotoPris
   you to type the host's name. Logs stream live and stay in the database. Passwords never appear in a log.
 - **Network tools**, from wherever the app runs: ping, DNS lookup (any record type, any DNS server), a port check of
   your own machines, and a speed test against Cloudflare.
-- **People**: admins change servers; members can look. There is no public sign-up.
+- **People**: admins change servers; members can look. Admins add people; setup can also open sign-up to anyone
+  who can reach the app (new accounts are members).
 
 Secrets stay out of the database and out of git: host passwords and the app's SSH key go to the OS keychain (Windows
 Credential Manager, macOS Keychain, Linux Secret Service), or, in Docker, to a file encrypted with a key in the
@@ -51,8 +52,10 @@ at sign-in):
 .\install-local.ps1   # Windows (Task Scheduler)
 ```
 
-Both installers ask for a name and password for the first admin. Then open the page, add a host, trust its key,
-install the app's key, and press **Check**.
+The installers ask nothing. At the end they print http://127.0.0.1:8150/setup and a one-time setup code: open it,
+enter the code, and make the first admin, name the app and choose who can join (see
+[docs/install.md](docs/install.md#the-first-admin)). Then add a host, trust its key, install the app's key, and press
+**Check**.
 
 ## Moving from the old Bash menu
 
@@ -81,7 +84,7 @@ From the repository root, with Python 3.11+, uv and Node.js 20+:
 ```sh
 uv sync
 npm --prefix apps/web ci
-uv run homelab_kit users create-admin <you>
+uv run homelab_kit setup code              # or open /setup; `users create-admin <you>` skips the wizard
 uv run homelab-kit-api                    # http://127.0.0.1:8150 (serves apps/web/dist once built)
 npm --prefix apps/web run dev             # http://127.0.0.1:5200 with hot reload
 uv run python apps/worker/main.py         # host checks and other jobs

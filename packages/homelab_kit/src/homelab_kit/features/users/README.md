@@ -1,8 +1,8 @@
 # users
 
 Who may use the app: users with a role, sign-in sessions, personal API tokens, and the FastAPI dependencies every
-protected route uses. There is no public sign-up: the first admin comes from the server's command line, and admins
-add everyone else.
+protected route uses. The first admin is made in the browser by the [setup wizard](../setup/README.md) (or with
+`homelab_kit users create-admin` on a headless server). Admins add everyone else, unless setup opened sign-up to all.
 
 ## Folder contents
 
@@ -13,9 +13,9 @@ add everyone else.
   tokens. Account changes (users added, role and active changes, password resets and changes, tokens made and
   revoked) are audited without any secret. No FastAPI.
 - [auth.py](auth.py) - `CURRENT_USER`, `ADMIN` and `CURRENT_ACTOR` (who, for an audited service) for routes,
-  `acting_users`, the cookie and `X-Requested-With` rule, and
-  `check_exposure` (the API won't listen beyond loopback until an active admin exists).
-- [routes.py](routes.py) - `/api/auth` (sign in and out, your account and tokens) and `/api/users` (admins).
+  `acting_users`, and the cookie and `X-Requested-With` rule.
+- [routes.py](routes.py) - `/api/auth` (status, sign in and out, sign-up when it's open, your account and tokens) and
+  `/api/users` (admins).
 
 ## Protect a route
 
@@ -29,8 +29,8 @@ router = APIRouter(prefix="/api/things", tags=["things"], dependencies=[CURRENT_
 def remove(thing_id: int, user: User = CURRENT_USER): ...   # the user, when the route needs it
 ```
 
-Every router needs one of them: nothing is open by default except `/livez`, `/api/auth/status`, sign-in and the
-web UI. The web UI's `ACCESS` in `apps/web/src/shell/router.ts` only decides what pages show; this is the check.
+Every router needs one of them: nothing is open by default except `/livez`, `/api/auth/status`, sign-in, sign-up
+(only when open), the setup wizard (only until an admin exists, and only with the setup code) and the web UI. The web UI's `ACCESS` in `apps/web/src/shell/router.ts` only decides what pages show; this is the check.
 
 ## How callers sign in
 
@@ -52,20 +52,20 @@ web UI. The web UI's `ACCESS` in `apps/web/src/shell/router.ts` only decides wha
 
 - **Roles:** `admin` (everything, plus `/api/users`) and `staff` (everything else). The last active admin can't be
   demoted or deactivated.
-- **Passwords:** 12 to 256 characters.
+- **Passwords:** 12 to 256 characters. `[auth] min_password_length` changes the 12, but never below 8.
 - **Lockout:** `[auth] lockout_attempts` (5) wrong passwords for one username within `lockout_minutes` (15) lock that
   username for that long, even with the right password. A wrong username, a wrong password, an inactive user and a
   locked one all get the same `401`. An admin setting the password lifts it.
 
 ## From the server
 
-For the first admin, and for an admin locked out of the web UI:
+For a headless install (no browser), and for an admin locked out of the web UI:
 
 ```sh
-uv run homelab_kit users create-admin <you>                   # asks for the password twice
+uv run homelab_kit users create-admin <you>                   # asks for the password twice; locks the setup wizard
 uv run homelab_kit users create <name> [--role admin|staff]
 uv run homelab_kit users list
-uv run homelab_kit users set-password <name>                  # signs them out everywhere and lifts a lockout
+uv run homelab_kit users reset-password <name>                # signs them out everywhere, lifts a lockout (or set-password)
 uv run homelab_kit users deactivate <name>
 echo "$PASSWORD" | uv run homelab_kit users create-admin <you> --password-stdin   # for scripts
 ```

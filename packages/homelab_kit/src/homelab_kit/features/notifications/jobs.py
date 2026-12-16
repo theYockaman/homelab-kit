@@ -6,7 +6,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from homelab_kit.core.logging import get_logger
-from homelab_kit.features.notifications.service import NotificationsService
+from homelab_kit.features.notifications.service import NotificationsService, settings_for
 
 if TYPE_CHECKING:
     from homelab_kit.core.lifecycle import App
@@ -20,7 +20,7 @@ def register(app: App) -> None:
     def deliver() -> dict[str, int]:
         """Send what's due, on a session of its own (in a worker thread: sending blocks)."""
         with app.session() as session:
-            return NotificationsService(session, app.cfg.notifications).deliver_due()
+            return NotificationsService(session, settings_for(session, app.cfg)).deliver_due()
 
     @app.jobs.handler("notifications.deliver")
     async def deliver_due(_payload: dict[str, Any]) -> dict[str, int]:

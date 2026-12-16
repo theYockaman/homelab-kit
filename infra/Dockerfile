@@ -59,7 +59,7 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin homelab_kit \
     && mkdir -p var/data var/logs && chown -R homelab_kit var
 USER homelab_kit
 
-# Listening beyond loopback needs an admin user: the API refuses to start until `homelab_kit users create-admin` has run.
+# With no admin yet the API prints a one-time setup code to its log for the setup wizard at /setup.
 ENV HOMELAB_KIT_ROOT=/app \
     HOMELAB_KIT_ENV=prod \
     HOMELAB_KIT_USE_LOCAL_CONFIG=false \

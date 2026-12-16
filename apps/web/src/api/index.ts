@@ -27,6 +27,15 @@ export type PingResult = S["PingResult"];
 export type DnsResult = S["DnsResult"];
 export type PortResult = S["PortResult"];
 export type SpeedResult = S["SpeedResult"];
+export type AuthStatus = S["Status"];
+export type SignupMode = AuthStatus["signup"];
+export type SetupInfo = S["SetupInfo"];
+export type SetupStep = S["Step"];
+export type StepField = S["Field"];
+export type StepResult = S["StepResult"];
+export type Basics = S["Basics"];
+/** One step's values, by field name. */
+export type StepValues = Record<string, unknown>;
 
 /** What the last check found: `{ok: false, error}` or `{ok: true, os_name, ...facts}`. */
 export interface Check {
@@ -49,12 +58,15 @@ export function checkOf(host: Host): Check | null {
 }
 
 export const authApi = {
-  /** Whether anyone can sign in yet (needs no sign-in). */
-  status: () => request<{ users: boolean }>("/auth/status"),
+  /** Before anyone signs in: whether setup is still needed, the app's name, and whether sign-up is open. */
+  status: () => request<AuthStatus>("/auth/status"),
   /** Who is signed in; throws ApiError 401 when nobody is. */
   me: () => request<User>("/auth/me"),
   login: async (username: string, password: string) =>
     (await request<{ user: User }>("/auth/login", { method: "POST", body: { username, password, bearer: false } })).user,
+  /** Make your own account and sign in, when setup opened sign-up to everyone. */
+  signup: async (username: string, password: string) =>
+    (await request<{ user: User }>("/auth/signup", { method: "POST", body: { username, password, bearer: false } })).user,
   logout: () => request<void>("/auth/logout", { method: "POST" }),
   changePassword: (current: string, next: string) => request<void>("/auth/password", { method: "POST", body: { current, new: next } }),
 };
@@ -104,4 +116,18 @@ export const networkApi = {
   ports: (target: string, ports: string) => request<PortResult>("/network/ports", { method: "POST", body: { target, ports } }),
   speed: (download_mb: number, upload_mb: number) =>
     request<SpeedResult>("/network/speedtest", { method: "POST", body: { download_mb, upload_mb } }),
+};
+
+/**
+ * The first-run setup wizard (`/api/setup`). Every write carries the one-time setup code from the server's log; a
+ * wrong one is 403, and once setup is done every write is 409 and `info` says only `{needed: false}`.
+ */
+export const setupApi = {
+  info: () => request<SetupInfo>("/setup"),
+  checkCode: (code: string) => request<void>("/setup/code", { method: "POST", body: { code } }),
+  checkStep: (code: string, step: string, values: StepValues) =>
+    request<StepResult>(`/setup/steps/${encodeURIComponent(step)}`, { method: "POST", body: { code, values } }),
+  /** Make the admin, store the basics and the steps, lock the wizard, and sign the admin in. */
+  finish: async (body: { code: string; admin: { username: string; password: string }; basics: Basics; steps: Record<string, StepValues | null> }) =>
+    (await request<{ user: User }>("/setup", { method: "POST", body })).user,
 };

@@ -13,6 +13,11 @@ from homelab_kit.core.db import POOL_LIMIT
 from homelab_kit.core.lifecycle import App
 
 
+def client_key(request: Request) -> str:
+    """Who is calling, for rate limits: the client's address (every caller behind one proxy shares it)."""
+    return request.client.host if request.client else "unknown"
+
+
 def current_app(request: Request) -> App:
     """The ``App`` that ``startup`` built for this process."""
     return request.app.state.app

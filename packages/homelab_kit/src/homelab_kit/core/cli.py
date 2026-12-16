@@ -1,4 +1,5 @@
-"""The ``homelab_kit`` command: check the setup, show the settings, migrate and back up the database, manage users."""
+"""The ``homelab_kit`` command: check the setup, show the settings, migrate and back up the database, manage users, and
+print the setup wizard's one-time code."""
 
 from __future__ import annotations
 
@@ -111,10 +112,11 @@ def read_password(from_stdin: bool) -> str:
 
 
 def users_command(cfg: AppConfig, args: argparse.Namespace) -> int:
-    """``homelab_kit users list``, ``create-admin``, ``create``, ``set-password`` or ``deactivate``: run on the server, for
-    the first admin and for an admin locked out of the web UI."""
+    """``homelab_kit users list``, ``create-admin``, ``create``, ``reset-password`` (or ``set-password``) or
+    ``deactivate``: run on the server, for a headless install and for an admin locked out of the web UI."""
     from homelab_kit.core.actor import Actor
     from homelab_kit.core.lifecycle import shutdown, startup
+    from homelab_kit.features.setup.service import SetupService
     from homelab_kit.features.users.service import UsersService
 
     app = asyncio.run(startup(cfg))
@@ -129,13 +131,15 @@ def users_command(cfg: AppConfig, args: argparse.Namespace) -> int:
             if args.action in {"create-admin", "create"}:
                 role = "admin" if args.action == "create-admin" else args.role
                 user = users.create(args.username, read_password(args.password_stdin), role)
+                if role == "admin":
+                    SetupService(session, cfg).finish("cli", user.username)  # the wizard is locked from now on
                 print(f"created {user.role} {user.username}")
                 return 0
             target = users.by_username(args.username)
             if target is None:
                 print(f"no user named {args.username} (see: homelab_kit users list)")
                 return 1
-            if args.action == "set-password":
+            if args.action in {"reset-password", "set-password"}:
                 users.set_password(target.id, read_password(args.password_stdin))
                 print(f"set the password of {target.username}; their sessions are signed out and any lockout lifted")
             else:
@@ -145,6 +149,29 @@ def users_command(cfg: AppConfig, args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"refused: {exc}")
         return 1
+    finally:
+        asyncio.run(shutdown(app))
+
+
+def setup_command(cfg: AppConfig, args: argparse.Namespace) -> int:
+    """``homelab_kit setup status`` or ``code``: whether the setup wizard is open, and its one-time code."""
+    from homelab_kit.core.lifecycle import shutdown, startup
+    from homelab_kit.features.setup import code
+    from homelab_kit.features.setup.service import SetupService
+
+    app = asyncio.run(startup(cfg))
+    try:
+        with app.session() as session:
+            needed = SetupService(session, cfg).needed()
+        if not needed:
+            code.clear(cfg)
+            print("setup is done: sign in, or use `users reset-password` if you are locked out")
+            return 0 if args.action == "status" else 1
+        if args.action == "status":
+            print("setup is needed: open /setup in the browser and enter the code from `setup code`")
+            return 0
+        print(code.pretty(code.ensure(cfg)))
+        return 0
     finally:
         asyncio.run(shutdown(app))
 
@@ -175,15 +202,21 @@ def main(argv: list[str] | None = None) -> int:
     users = commands.add_parser("users", help="Manage users from the server").add_subparsers(dest="action",
                                                                                           required=True)
     users.add_parser("list", help="Everyone, with their role")
-    for name, help_text in (("create-admin", "Add an admin (how the first one is made)"), ("create", "Add a user"),
-                            ("set-password", "Set someone's password and lift a lockout"),
+    for name, help_text in (("create-admin", "Add an admin (for headless installs; locks the setup wizard)"),
+                            ("create", "Add a user"),
+                            ("reset-password", "Set someone's password and lift a lockout"),
                             ("deactivate", "Stop someone signing in, and sign them out")):
-        action = users.add_parser(name, help=help_text)
+        aliases = ["set-password"] if name == "reset-password" else []
+        action = users.add_parser(name, help=help_text, aliases=aliases)
         action.add_argument("username")
         if name != "deactivate":
             action.add_argument("--password-stdin", action="store_true", help="read the password from stdin")
         if name == "create":
             action.add_argument("--role", choices=["admin", "staff"], default="staff")
+    setup = commands.add_parser("setup", help="The first-run setup wizard").add_subparsers(dest="action",
+                                                                                        required=True)
+    setup.add_parser("status", help="Whether the wizard is open (no admin yet)")
+    setup.add_parser("code", help="Print the one-time setup code the wizard asks for")
     args = parser.parse_args(argv)
     if args.command == "validate":
         return validate()
@@ -194,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
         return backup_command(cfg, args)
     if args.command == "users":
         return users_command(cfg, args)
+    if args.command == "setup":
+        return setup_command(cfg, args)
     if args.command == "config":
         print(json.dumps(cfg.public(), indent=2))
     else:

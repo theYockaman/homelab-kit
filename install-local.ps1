@@ -1,5 +1,7 @@
 # Install Homelab Kit on this Windows computer without Docker. Safe to run again. From any folder:
-#   .\install-local.ps1               install or update, make the first admin, start it now and at every sign-in
+#   .\install-local.ps1               install or update, start it now and at every sign-in; asks nothing
+# A new install ends with the setup address and its one-time code: you make the first admin in the browser.
+# Headless? .venv\Scripts\homelab_kit.exe users create-admin <you> makes it instead, and closes the setup wizard.
 #   .\install-local.ps1 -NoAutostart  the same, but don't start it at sign-in (start it with scripts\local\start.ps1)
 #   .\install-local.ps1 -Uninstall    stop it and remove the sign-in task (your data in var\ stays)
 # Needs uv (https://docs.astral.sh/uv/) and Node.js 20+ (https://nodejs.org). Saved host passwords and the app's SSH key
@@ -88,14 +90,6 @@ if (-not $fresh) {
 & $cli db upgrade
 Assert-LastCommand 'Updating the database'
 
-if (-not ((& $cli users list 2>$null) -match ' admin$')) {
-    $admin = Read-Host 'Username for the first admin'
-    if (-not $admin) { Stop-Install 'No username given. Run this again and type one.' }
-    Write-Host 'Now choose their password (at least 12 characters). It isn''t shown as you type.'
-    & $cli users create-admin $admin
-    Assert-LastCommand 'Making the admin'
-}
-
 $start = Join-Path $PSScriptRoot 'scripts\local\start.ps1'
 if (-not $NoAutostart) {
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
@@ -126,6 +120,17 @@ foreach ($i in 1..180) {
 }
 if (-not $up) { Stop-Install "It didn't answer on port $port after 3 minutes. See the logs in var\logs." }
 Write-Host ''
-Write-Host "Done. Open http://127.0.0.1:$port and sign in as the admin."
+# Exit 0 with the code while setup is needed; 1 once an admin exists. The API printed it to var\logs too.
+$code = & $cli setup code 2>$null
+if ($LASTEXITCODE -eq 0 -and $code) {
+    Write-Host "Done. To finish, open http://127.0.0.1:$port/setup and make the first admin there."
+    Write-Host 'The setup wizard asks for this one-time code:'
+    Write-Host ''
+    Write-Host "    $(@($code)[-1])"
+    Write-Host ''
+    Write-Host '(It''s also in var\data\setup-code.txt. It stops working once the admin exists.)'
+} else {
+    Write-Host "Done. Open http://127.0.0.1:$port and sign in as an admin."
+}
 if (-not $NoAutostart) { Write-Host "It starts by itself when you sign in to Windows (Task Scheduler: '$task')." }
 Write-Host 'To update later: get the new files, then run .\install-local.ps1 again. To remove: .\install-local.ps1 -Uninstall'

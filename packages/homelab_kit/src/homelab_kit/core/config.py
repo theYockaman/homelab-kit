@@ -49,6 +49,7 @@ class AuthSettings(BaseModel):
     lockout_attempts: int = Field(default=5, ge=1)       # wrong passwords for one username...
     lockout_minutes: int = Field(default=15, ge=1)       # ...within this window lock it for this long
     secure_cookie: bool | None = None                    # None: Secure when the request came over https
+    min_password_length: int = Field(default=12, ge=8, le=256)  # never below 8
 
 
 class EmailSettings(BaseModel):
@@ -90,7 +91,7 @@ class NotificationSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    public_url: str | None = None          # e.g. "https://homelab_kit.example.com": links in email and push open here
+    public_url: str | None = None          # e.g. "https://homelab-kit.example.com": links in email and push open here
     max_attempts: int = Field(default=5, ge=1)
     email: EmailSettings = EmailSettings()
     push: PushSettings = PushSettings()

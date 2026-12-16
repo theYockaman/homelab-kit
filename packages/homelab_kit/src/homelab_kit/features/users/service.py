@@ -31,7 +31,8 @@ log = get_logger("users")
 
 Role = Literal["admin", "staff"]
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{1,31}$")
-MIN_PASSWORD = 12
+MIN_PASSWORD = 12      # the default for [auth] min_password_length
+FLOOR_PASSWORD = 8     # no setting goes below this
 MAX_PASSWORD = 256
 AUDITED = ("username", "role", "active")
 
@@ -84,10 +85,12 @@ def check_username(username: str) -> str:
     return name
 
 
-def check_password(password: str) -> str:
-    """The password, or ValueError when it is too short or long."""
-    if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
-        raise ValueError(f"password must be {MIN_PASSWORD} to {MAX_PASSWORD} characters")
+def check_password(password: str, minimum: int = MIN_PASSWORD) -> str:
+    """The password, or ValueError when it is shorter than ``minimum`` (``[auth] min_password_length``, never
+    below 8) or longer than 256 characters."""
+    minimum = max(minimum, FLOOR_PASSWORD)
+    if not minimum <= len(password) <= MAX_PASSWORD:
+        raise ValueError(f"password must be {minimum} to {MAX_PASSWORD} characters")
     return password
 
 
@@ -135,7 +138,7 @@ class UsersService:
         name = check_username(username)
         if self.row_named(name):
             raise ValueError(f"username {name!r} is taken")
-        row = UserRow(username=name, password_hash=passwords.hash_password(check_password(password)), role=role,
+        row = UserRow(username=name, password_hash=passwords.hash_password(check_password(password, self.settings.min_password_length)), role=role,
                       active=True)
         self.session.add(row)
         self.session.flush()
@@ -169,7 +172,7 @@ class UsersService:
         """Set a new password, end every other session, and clear the username's lockout. Audited as ``action``
         with no values."""
         row = self.required(user_id)
-        row.password_hash = passwords.hash_password(check_password(password))
+        row.password_hash = passwords.hash_password(check_password(password, self.settings.min_password_length))
         self.end_sessions(row.id, keep=keep_session)
         record(self.session, self.actor, "user", row.id, action, row.username)
         self.session.execute(delete(LoginFailureRow).where(LoginFailureRow.username == row.username))

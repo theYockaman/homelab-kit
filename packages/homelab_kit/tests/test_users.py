@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -13,7 +15,6 @@ from homelab_kit.core import cli
 from homelab_kit.core.config import AppConfig, AuthSettings, load_config
 from homelab_kit.core.lifecycle import App
 from homelab_kit.features.users import passwords
-from homelab_kit.features.users.auth import check_exposure
 from homelab_kit.features.users.models import ApiTokenRow, SessionRow
 from homelab_kit.features.users.service import LoginFailed, UsersService
 
@@ -140,19 +141,16 @@ def test_the_last_admin_stays(users: UsersService) -> None:
         users.update(999, active=False)
 
 
-async def test_exposure_needs_an_admin(app: App) -> None:
-    """Listening beyond loopback needs an active admin; loopback never does."""
-    exposed = App(cfg=app.cfg.model_copy(update={"api_host": "0.0.0.0"}), engine=app.engine)
-    check_exposure(App(cfg=app.cfg, engine=app.engine))
-    with pytest.raises(RuntimeError, match="users create-admin"):
-        check_exposure(exposed)
-    with app.session() as session:
-        UsersService(session).create("bob", PASSWORD)
-    with pytest.raises(RuntimeError):
-        check_exposure(exposed)
-    with app.session() as session:
-        UsersService(session).create("alice", PASSWORD, "admin")
-    check_exposure(exposed)
+def test_the_password_minimum_is_configurable_but_never_below_8(session: Session) -> None:
+    """``[auth] min_password_length`` sets the shortest password; the config refuses anything below 8."""
+    eight = UsersService(session, AuthSettings(min_password_length=8))
+    assert eight.create("dora", "8 chars!").username == "dora"
+    with pytest.raises(ValueError, match="8 to 256"):
+        eight.create("ed", "7 chars")
+    with pytest.raises(ValueError, match="12 to 256"):
+        UsersService(session).create("fay", "eleven char")
+    with pytest.raises(ValueError):
+        AuthSettings(min_password_length=7)
 
 
 def test_the_removed_api_key_fails_with_directions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -162,6 +160,19 @@ def test_the_removed_api_key_fails_with_directions(tmp_path: Path, monkeypatch: 
     monkeypatch.setenv("HOMELAB_KIT_API_KEY", "secret")
     with pytest.raises(ValueError, match="personal API token"):
         load_config(tmp_path, use_local=False)
+
+
+@contextmanager
+def load_app_session(cfg: AppConfig) -> Iterator[Session]:
+    """A session on ``cfg``'s database, outside any running app."""
+    from homelab_kit.core.db import make_engine
+
+    engine = make_engine(cfg.db_url)
+    try:
+        with App(cfg=cfg, engine=engine).session() as session:
+            yield session
+    finally:
+        engine.dispose()
 
 
 def test_cli_users(cfg: AppConfig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

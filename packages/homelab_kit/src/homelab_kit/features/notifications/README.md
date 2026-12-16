@@ -13,6 +13,9 @@ active user (`notes/routes.py`).
   preferences, and `deliver_due` with retries. No FastAPI.
 - [channels.py](channels.py) - `SENDERS`: how email (`integrations/email`) and push (`integrations/ntfy`) send one.
 - [jobs.py](jobs.py) - `notifications.deliver`, every minute in `content/schedules.toml`.
+- [setup_steps.py](setup_steps.py) - The setup wizard's "Notification links" step: the address email and push link
+  to, when `[notifications] public_url` isn't set (`settings_for` in `service.py` uses it). The template's example
+  of a feature adding a wizard step.
 - [routes.py](routes.py) - `/api/notifications` for the signed-in user: list, `unread`, `{id}/read`, `read-all`,
   `preferences` (GET and PUT).
 
@@ -26,7 +29,8 @@ notices.notify(notices.others(user.id), "task.assigned", f"{user.username} assig
                link=f"#/tasks/{task.id}")
 ```
 
-`link` is a web UI hash route; with `[notifications] public_url` set, email and push link to it in full.
+`link` is a web UI hash route; with `[notifications] public_url` set (or the address chosen in the setup wizard),
+email and push link to it in full.
 
 ## Channels
 

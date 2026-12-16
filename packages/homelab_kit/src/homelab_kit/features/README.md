@@ -9,6 +9,7 @@ nothing else changes.
 | `service.py` | The logic, taking the caller's own `Session` and returning pydantic models | routes (`DATABASE`) and jobs (`with app.session()`) |
 | `routes.py` | `router` (FastAPI), under `/api/<feature>`, with `CURRENT_USER` or `ADMIN` | `apps/api` |
 | `jobs.py` | `register(app)`, adding `app.jobs` handlers | `apps/worker` |
+| `setup_steps.py` | `STEPS`, extra steps for the first-run setup wizard (an API key, an address) | the [setup](setup/README.md) wizard |
 | `README.md` | What the feature does and its API | people |
 
 Every file is optional. Keep FastAPI out of `service.py` so jobs and tests can reuse it.
@@ -17,12 +18,16 @@ Every file is optional. Keep FastAPI out of `service.py` so jobs and tests can r
 
 - [audit/](audit/README.md) - Who changed what, and when: services record their own changes (old and new values,
   never secrets); admins read the log at `/api/audit`.
+- [instance/](instance/README.md) - Settings an admin chose for this install (name, time zone, who can join, and
+  what setup steps stored), in the database.
 - [backups/](backups/README.md) - Database snapshots in `var/backups`, retention, and restore (`homelab_kit backup`).
   A job and a service, no tables or routes.
 - [notes/](notes/README.md) - The worked example: a table, a service, REST routes and a job. Copy it to
   start a feature. Adding a note notifies everyone else.
 - [notifications/](notifications/README.md) - In-app, email and push notifications, delivered by the worker with
   retries; per-user channel preferences.
+- [setup/](setup/README.md) - The first-run setup wizard's API: the one-time setup code, the lock, and the steps
+  features add (`setup_steps.py`).
 - [users/](users/README.md) - Users and roles, sign-in sessions, personal API tokens, and `CURRENT_USER` /
   `ADMIN`, which every protected route uses (`homelab_kit users`).
 

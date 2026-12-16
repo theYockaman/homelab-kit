@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import base64
-import hashlib
-
 import pytest
 from pydantic import BaseModel, ValidationError
 
@@ -71,7 +68,7 @@ def test_media_stack_calls_media_kit_and_stays_private_by_default() -> None:
     steps = task.steps("install", params_for("media-stack", "install"), FACTS)
     up = next(s for s in steps if isinstance(s, Always) and "stack up" in s.run)
     assert "--set MEDIA_BIND=127.0.0.1" in up.run and "--set DATA_DIR=/srv/media" in up.run
-    assert "PUID=$(id -u pi)" in up.run
+    assert "PUID=$(id -u pi)" in up.run and "--timeout 600" in up.run
     assert {s.rule for s in steps if isinstance(s, Firewall)} == {"6881/tcp", "6881/udp"}
     opened = task.steps("install", task.params_model("install").model_validate({"user": "pi", "open_to_network": True}),
                         FACTS)

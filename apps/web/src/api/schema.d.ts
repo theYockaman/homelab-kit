@@ -515,6 +515,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Info
+         * @description Whether setup is needed and, while it is, the steps and defaults the wizard draws.
+         */
+        get: operations["info_api_setup_get"];
+        put?: never;
+        /**
+         * Finish
+         * @description Finish setup: make the first admin, store the basics and the steps, lock the wizard, and sign the admin in.
+         *     409 when setup is done (including a claim that lost a race), 422 when a value is wrong (nothing is kept).
+         */
+        post: operations["finish_api_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Code
+         * @description Check the setup code before the wizard goes on (204, or 403 when wrong).
+         */
+        post: operations["check_code_api_setup_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/steps/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Step
+         * @description Check one step's values as the wizard leaves it: ``admin``, ``basics`` or a feature's step.
+         */
+        post: operations["check_step_api_setup_steps__step_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks": {
         parameters: {
             query?: never;
@@ -668,7 +733,7 @@ export interface paths {
         };
         /**
          * Status
-         * @description Whether any user exists (the sign-in page says how to make the first admin when none does).
+         * @description Whether any user exists and whether setup is needed (the web UI then opens the setup wizard).
          */
         get: operations["status_api_auth_status_get"];
         put?: never;
@@ -693,6 +758,27 @@ export interface paths {
          * @description Sign in. The same 401 for a wrong username, a wrong password, an inactive or a locked-out user.
          */
         post: operations["login_api_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signup
+         * @description Make your own staff account and sign in, when sign-up is open (set in setup). Otherwise 403: an admin adds
+         *     people on the Users page.
+         */
+        post: operations["signup_api_auth_signup_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -936,6 +1022,16 @@ export interface components {
             can_delete_data: boolean;
         };
         /**
+         * AdminIn
+         * @description The first admin's account.
+         */
+        AdminIn: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+        };
+        /**
          * ApiToken
          * @description A personal API token as the API shows it (never the token itself after creation).
          */
@@ -964,6 +1060,21 @@ export interface components {
             fingerprint: string;
         };
         /**
+         * Basics
+         * @description What the wizard's "App basics" step sets.
+         */
+        Basics: {
+            /** App Name */
+            app_name: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Signup Mode
+             * @enum {string}
+             */
+            signup_mode: "open" | "invite" | "off";
+        };
+        /**
          * Channels
          * @description Which channels this server can send on, so the Account page can say so.
          */
@@ -972,6 +1083,14 @@ export interface components {
             email: boolean;
             /** Push */
             push: boolean;
+        };
+        /**
+         * CodeIn
+         * @description The setup code, as typed.
+         */
+        CodeIn: {
+            /** Code */
+            code: string;
         };
         /**
          * ConfigEntry
@@ -1166,6 +1285,32 @@ export interface components {
              * @default
              */
             tailscale_ip: string;
+        };
+        /**
+         * Field
+         * @description A field of a step, as the wizard draws it.
+         */
+        Field: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Kind */
+            kind: string;
+            /** Required */
+            required: boolean;
+            /** Help */
+            help: string;
+            /** Placeholder */
+            placeholder: string;
+            /** Options */
+            options: {
+                [key: string]: string;
+            }[];
+            /** Default */
+            default: string | boolean | null;
+            /** Secret */
+            secret: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1704,6 +1849,40 @@ export interface components {
              */
             confirm: string;
         };
+        /**
+         * SetupIn
+         * @description Everything the wizard collected. ``steps`` maps a step id to its values, or null when skipped.
+         */
+        SetupIn: {
+            /** Code */
+            code: string;
+            admin: components["schemas"]["AdminIn"];
+            basics: components["schemas"]["Basics"];
+            /**
+             * Steps
+             * @default {}
+             */
+            steps: {
+                [key: string]: {
+                    [key: string]: unknown;
+                } | null;
+            };
+        };
+        /**
+         * SetupInfo
+         * @description What the wizard needs to draw itself. When setup is done, only ``needed: false``.
+         */
+        SetupInfo: {
+            /** Needed */
+            needed: boolean;
+            /** Min Password */
+            min_password?: number | null;
+            defaults?: components["schemas"]["Basics"] | null;
+            /** Signup Modes */
+            signup_modes?: string[] | null;
+            /** Steps */
+            steps?: components["schemas"]["Step"][] | null;
+        };
         /** SpeedIn */
         SpeedIn: {
             /**
@@ -1739,11 +1918,85 @@ export interface components {
         };
         /**
          * Status
-         * @description Whether anyone can sign in yet.
+         * @description What the sign-in page needs before anyone signs in: whether anyone can sign in yet, whether the setup
+         *     wizard is open, the app's name, whether sign-up is open, and the shortest password allowed.
          */
         Status: {
             /** Users */
             users: boolean;
+            /**
+             * Setup
+             * @default false
+             */
+            setup: boolean;
+            /**
+             * App Name
+             * @default Homelab Kit
+             */
+            app_name: string;
+            /**
+             * Signup
+             * @default invite
+             * @enum {string}
+             */
+            signup: "open" | "invite" | "off";
+            /**
+             * Min Password
+             * @default 12
+             */
+            min_password: number;
+        };
+        /**
+         * Step
+         * @description A step a feature added (see ``steps.py``).
+         */
+        Step: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Optional */
+            optional: boolean;
+            /** Component */
+            component: string | null;
+            /** Extra */
+            extra: {
+                [key: string]: unknown;
+            };
+            /** Fields */
+            fields: components["schemas"]["Field"][];
+        };
+        /**
+         * StepCheck
+         * @description One step's values to check, with the setup code.
+         */
+        StepCheck: {
+            /** Code */
+            code: string;
+            /**
+             * Values
+             * @default {}
+             */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * StepResult
+         * @description Whether a step's values are fine; when not, the message and the field it's about.
+         */
+        StepResult: {
+            /** Ok */
+            ok: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Field */
+            field?: string | null;
         };
         /**
          * TaskInfo
@@ -2780,6 +3033,125 @@ export interface operations {
             };
         };
     };
+    info_api_setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupInfo"];
+                };
+            };
+        };
+    };
+    finish_api_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_code_api_setup_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_step_api_setup_steps__step_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tasks_api_tasks_get: {
         parameters: {
             query?: never;
@@ -3062,6 +3434,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signup_api_auth_signup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

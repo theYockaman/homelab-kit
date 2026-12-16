@@ -83,7 +83,8 @@ def test_notes_crud(client: TestClient) -> None:
 def test_sign_in_is_required(anonymous: TestClient) -> None:
     """Without a sign-in, health and feature routes answer 401; livez and the sign-in status don't need one."""
     assert anonymous.get("/livez").status_code == 200
-    assert anonymous.get("/api/auth/status").json() == {"users": True}
+    assert anonymous.get("/api/auth/status").json() == {"users": True, "setup": False, "app_name": "Homelab Kit",
+                                                         "signup": "invite", "min_password": 12}
     for path in ("/health", "/api/notes", "/api/auth/me", "/api/users"):
         assert anonymous.get(path).status_code == 401, path
     for header in ("Bearer nope", "Bearer ses_nope", "Bearer tok_nope", "Basic YWRtaW46eA=="):
@@ -93,9 +94,10 @@ def test_sign_in_is_required(anonymous: TestClient) -> None:
 
 
 def test_status_says_when_nobody_can_sign_in(tmp_path: Path) -> None:
-    """A new app has no users: the sign-in page uses this to explain create-admin."""
+    """A new app has no users and needs setup: the web UI opens the setup wizard."""
     with make_client(tmp_path) as started:
-        assert started.get("/api/auth/status").json() == {"users": False}
+        assert started.get("/api/auth/status").json() == {"users": False, "setup": True, "app_name": "Homelab Kit",
+                                                          "signup": "invite", "min_password": 12}
 
 
 def test_cookie_sign_in_and_the_csrf_header(anonymous: TestClient) -> None:
@@ -191,10 +193,13 @@ def test_only_admins_manage_users(anonymous: TestClient) -> None:
     assert reset.status_code == 204
 
 
-def test_exposed_api_needs_an_admin(tmp_path: Path) -> None:
-    """On a non-loopback host the API won't start until an active admin exists."""
-    with pytest.raises(RuntimeError, match="create-admin"), make_client(tmp_path, api_host="0.0.0.0"):
-        pass
+def test_exposed_api_starts_without_an_admin_and_waits_for_setup(tmp_path: Path) -> None:
+    """On a non-loopback host (Docker) the API starts with no admin: the setup code guards the wizard instead.
+    Once an admin exists, a restart deletes the code."""
+    with make_client(tmp_path, api_host="0.0.0.0") as started:
+        assert started.get("/livez").status_code == 200
+        assert started.get("/api/setup").json()["needed"] is True
+    assert (tmp_path / "var/data/setup-code.txt").is_file()
 
     async def add_admin() -> None:
         """Make the first admin the way `homelab_kit users create-admin` does."""
@@ -205,7 +210,8 @@ def test_exposed_api_needs_an_admin(tmp_path: Path) -> None:
 
     asyncio.run(add_admin())
     with make_client(tmp_path, api_host="0.0.0.0") as started:
-        assert started.get("/livez").status_code == 200
+        assert started.get("/api/setup").json() == {"needed": False}
+    assert not (tmp_path / "var/data/setup-code.txt").exists()
 
 
 async def test_concurrent_requests_each_get_their_own_answer(tmp_path: Path) -> None:
@@ -243,7 +249,7 @@ async def test_concurrent_requests_each_get_their_own_answer(tmp_path: Path) -> 
 
 def test_a_note_notifies_everyone_else_on_their_channels(tmp_path: Path, outbox: Outbox) -> None:
     """Issue #14: admin adds a note; staff sees it in the app and, after the worker's job, by email and push."""
-    channels = {"public_url": "https://homelab_kit.example.com",
+    channels = {"public_url": "https://homelab-kit.example.com",
                 "email": {"host": "smtp.example.com", "from_address": "app@example.com"},
                 "push": {"server": "https://ntfy.example.com"}}
     with make_client(tmp_path, notifications=channels) as started:
@@ -267,7 +273,7 @@ def test_a_note_notifies_everyone_else_on_their_channels(tmp_path: Path, outbox:
         assert asyncio.run(started.app.state.app.jobs.run("notifications.deliver"))["sent"] == 2
         assert sorted((o.channel, o.to) for o in outbox.sent) == [
             ("email", "staff@example.com"), ("push", "staff-topic")]
-        assert {o.url for o in outbox.sent} == {f"https://homelab_kit.example.com/#/notes/{note['id']}"}
+        assert {o.url for o in outbox.sent} == {f"https://homelab-kit.example.com/#/notes/{note['id']}"}
 
         assert started.post(f"/api/notifications/{notice['id']}/read", headers=admin).status_code == 404
         assert started.post(f"/api/notifications/{notice['id']}/read", headers=staff).status_code == 204

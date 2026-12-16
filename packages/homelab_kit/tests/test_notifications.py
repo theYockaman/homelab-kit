@@ -24,7 +24,7 @@ from homelab_kit.testing import Outbox
 
 PASSWORD = "correct horse battery"
 SET_UP = NotificationSettings(
-    public_url="https://homelab_kit.example.com/",
+    public_url="https://homelab-kit.example.com/",
     email=EmailSettings(host="smtp.example.com", from_address="Homelab Kit <app@example.com>"),
     push=PushSettings(server="https://ntfy.example.com"),
 )
@@ -82,7 +82,7 @@ def test_notify_fans_out_to_others_and_their_channels(notices: NotificationsServ
     assert notices.deliver_due() == {"sent": 2, "failed": 0, "retrying": 0, "skipped": 0}
     by_channel = {out.channel: out for out in outbox.sent}
     assert by_channel["email"].to == "sam@example.com" and by_channel["push"].to == "sam-private-topic"
-    assert by_channel["email"].url == "https://homelab_kit.example.com/#/notes/7"
+    assert by_channel["email"].url == "https://homelab-kit.example.com/#/notes/7"
     assert {d.status for d in notices.list(people["sam"])[0].deliveries} == {"sent"}
     assert notices.deliver_due() == {"sent": 0, "failed": 0, "retrying": 0, "skipped": 0}
 
@@ -231,8 +231,8 @@ def test_email_sender_escapes_the_html_part(monkeypatch: pytest.MonkeyPatch) -> 
     sent: list[EmailMessage] = []
     monkeypatch.setattr(email, "send", lambda _settings, message: sent.append(message))
     channels.send_email(SET_UP, channels.Outgoing("email", "sam@example.com", "<script>", "a & b",
-                                                  "https://homelab_kit.example.com/#/notes/1"))
-    assert "Open: https://homelab_kit.example.com/#/notes/1" in sent[0].get_body(("plain",)).get_content()
+                                                  "https://homelab-kit.example.com/#/notes/1"))
+    assert "Open: https://homelab-kit.example.com/#/notes/1" in sent[0].get_body(("plain",)).get_content()
     page = sent[0].get_body(("html",)).get_content()
     assert "&lt;script&gt;" in page and "a &amp; b" in page and "<script>" not in page
 

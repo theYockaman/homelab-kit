@@ -10,6 +10,7 @@ import { PeoplePage } from "./pages/PeoplePage";
 import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { SetupPage } from "./pages/SetupPage";
 import { SignInPage } from "./pages/SignInPage";
 import { TasksPage } from "./pages/TasksPage";
 import { SessionProvider } from "./session";
@@ -42,6 +43,7 @@ export function App() {
                     <Route path="/settings" element={<SettingsPage />} />
                     <Route path="/people" element={<PeoplePage />} />
                     <Route path="/sign-in" element={<SignInPage />} />
+                    <Route path="/setup" element={<SetupPage />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Routes>
                 </Shell>

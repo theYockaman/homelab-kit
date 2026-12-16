@@ -12,7 +12,7 @@ env = "dev"
 # lockout_minutes = 15
 # secure_cookie = true         # default: Secure when the request came over https
 # [notifications]
-# public_url = "https://homelab_kit.example.com"   # links in email and push open here
+# public_url = "https://homelab-kit.example.com"   # links in email and push open here
 # [notifications.email]
 # host = "smtp.example.com"
 # port = 587                   # security = "starttls" (default), "ssl" (usually port 465) or "none"

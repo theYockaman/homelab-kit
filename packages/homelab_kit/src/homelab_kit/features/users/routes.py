@@ -6,7 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from homelab_kit.core.lifecycle import App
-from homelab_kit.core.web import current_app
+from homelab_kit.core.ratelimit import RateLimit
+from homelab_kit.core.web import client_key, current_app
+from homelab_kit.features.instance.service import InstanceSettings, SignupMode
+from homelab_kit.features.setup.service import SetupService
 from homelab_kit.features.users.auth import (
     ADMIN,
     CURRENT_USER,
@@ -15,11 +18,20 @@ from homelab_kit.features.users.auth import (
     require_browser_header,
     users_service,
 )
-from homelab_kit.features.users.service import ApiToken, LoginFailed, Role, User, UsersService
+from homelab_kit.features.users.service import (
+    FLOOR_PASSWORD,
+    ApiToken,
+    LoginFailed,
+    Role,
+    User,
+    UsersService,
+)
 
 auth = APIRouter(prefix="/api/auth", tags=["auth"])
 admin = APIRouter(prefix="/api/users", tags=["users"], dependencies=[ADMIN])
 routers = [auth, admin]
+
+SIGNUPS = RateLimit(limit=10, window=3600)  # self sign-ups per client address per hour
 
 
 class LoginIn(BaseModel):
@@ -39,9 +51,14 @@ class LoginOut(BaseModel):
 
 
 class Status(BaseModel):
-    """Whether anyone can sign in yet."""
+    """What the sign-in page needs before anyone signs in: whether anyone can sign in yet, whether the setup
+    wizard is open, the app's name, whether sign-up is open, and the shortest password allowed."""
 
     users: bool
+    setup: bool = False
+    app_name: str = "Homelab Kit"
+    signup: SignupMode = "invite"
+    min_password: int = 12
 
 
 class PasswordChange(BaseModel):
@@ -91,9 +108,12 @@ def refuse(error: Exception) -> HTTPException:
 
 
 @auth.get("/status")
-def status(users: UsersService = Depends(users_service)) -> Status:
-    """Whether any user exists (the sign-in page says how to make the first admin when none does)."""
-    return Status(users=users.count() > 0)
+def status(users: UsersService = Depends(users_service), app: App = Depends(current_app)) -> Status:
+    """Whether any user exists and whether setup is needed (the web UI then opens the setup wizard)."""
+    basics = InstanceSettings(users.session, app.cfg).basics()
+    return Status(users=users.count() > 0, setup=SetupService(users.session, app.cfg).needed(),
+                  app_name=basics.app_name, signup=basics.signup_mode,
+                  min_password=max(app.cfg.auth.min_password_length, FLOOR_PASSWORD))
 
 
 @auth.post("/login")
@@ -105,14 +125,39 @@ def login(body: LoginIn, request: Request, response: Response, users: UsersServi
         user = users.authenticate(body.username, body.password)
     except LoginFailed:
         raise HTTPException(status_code=401, detail="Wrong username or password") from None
+    return start_session(user, users, request, response, app, bearer=body.bearer)
+
+
+def start_session(user: User, users: UsersService, request: Request, response: Response, app: App, *,
+                  bearer: bool = False) -> LoginOut:
+    """Sign ``user`` in: the session cookie, or with ``bearer`` the session token in the response."""
     token, expires = users.start_session(user.id)
-    if body.bearer:
+    if bearer:
         return LoginOut(user=user, token=token)
     secure = app.cfg.auth.secure_cookie
     response.set_cookie(SESSION_COOKIE, token, max_age=app.cfg.auth.session_days * 86400, expires=expires,
                         httponly=True, samesite="lax", path="/",
                         secure=request.url.scheme == "https" if secure is None else secure)
     return LoginOut(user=user)
+
+
+@auth.post("/signup", status_code=201)
+def signup(body: LoginIn, request: Request, response: Response, users: UsersService = Depends(users_service),
+           app: App = Depends(current_app)) -> LoginOut:
+    """Make your own staff account and sign in, when sign-up is open (set in setup). Otherwise 403: an admin adds
+    people on the Users page."""
+    require_browser_header(request)
+    wait = SIGNUPS.take(client_key(request))
+    if wait:
+        raise HTTPException(status_code=429, detail=f"Too many sign-ups: try again in {wait} seconds",
+                            headers={"Retry-After": str(wait)})
+    if InstanceSettings(users.session, app.cfg).basics().signup_mode != "open":
+        raise HTTPException(status_code=403, detail="Sign-up is closed: ask an admin to add you")
+    try:
+        user = users.create(body.username, body.password, "staff")
+    except ValueError as error:
+        raise refuse(error) from error
+    return start_session(user, users, request, response, app, bearer=body.bearer)
 
 
 @auth.post("/logout", status_code=204)

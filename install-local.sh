@@ -1,6 +1,8 @@
 #!/bin/sh
 # Install Homelab Kit on this Mac or Linux computer without Docker. Safe to run again. From any folder:
-#   ./install-local.sh                 install or update, make the first admin, start it now and at every sign-in
+#   ./install-local.sh                 install or update, start it now and at every sign-in; asks nothing
+# A new install ends with the setup address and its one-time code: you make the first admin in the browser.
+# Headless? .venv/bin/homelab_kit users create-admin <you> makes it instead, and closes the setup wizard.
 #   ./install-local.sh --no-autostart  the same, but don't start it at sign-in (start it with scripts/local/start.sh)
 #   ./install-local.sh --uninstall     stop it and remove the sign-in service (your data in var/ stays)
 # Needs uv (https://docs.astral.sh/uv/) and Node.js 20+ (https://nodejs.org). Saved host passwords and the app's SSH key
@@ -79,14 +81,6 @@ if ! "$cli" db current 2>&1 | grep -q "database at None"; then
   "$cli" backup now --label pre-install
 fi
 "$cli" db upgrade
-
-if ! "$cli" users list 2>/dev/null | grep -q ' admin$'; then
-  printf "Username for the first admin: "
-  read -r admin || true
-  [ -n "$admin" ] || { echo "No username given. Run this again and type one." >&2; exit 1; }
-  echo "Now choose their password (at least 12 characters). It isn't shown as you type."
-  "$cli" users create-admin "$admin"
-fi
 
 mkdir -p var/logs
 started=0
@@ -178,7 +172,17 @@ until curl -fsS "http://127.0.0.1:$port/livez" >/dev/null 2>&1; do
   sleep 1
 done
 echo
-echo "Done. Open http://127.0.0.1:$port and sign in as the admin."
+# Exit 0 with the code while setup is needed; 1 once an admin exists. The API printed it to var/logs too.
+if code="$("$cli" setup code 2>/dev/null)" && [ -n "$code" ]; then
+  echo "Done. To finish, open http://127.0.0.1:$port/setup and make the first admin there."
+  echo "The setup wizard asks for this one-time code:"
+  echo
+  echo "    $(printf '%s\n' "$code" | tail -n 1)"
+  echo
+  echo "(It's also in var/data/setup-code.txt. It stops working once the admin exists.)"
+else
+  echo "Done. Open http://127.0.0.1:$port and sign in as an admin."
+fi
 if [ "$started" = 1 ]; then
   case "$os" in
     Darwin) echo "It starts by itself when you sign in (launchd: $label.api and $label.worker)." ;;

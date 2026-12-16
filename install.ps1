@@ -2,9 +2,11 @@
 #   .\install.ps1              the database is SQLite, in the homelab-kit-var volume
 #   .\install.ps1 --postgres   Postgres instead (first install only): puts a random password in infra\.env
 # If Windows says running scripts is disabled, run it as: powershell -ExecutionPolicy Bypass -File .\install.ps1
-# It builds the image, makes the first admin (it asks for a name, the container asks for the password), starts
-# the API, web UI and worker, and waits until they answer. It never replaces infra\.env, a database or an admin.
+# It builds the image, starts the API, web UI and worker, and waits until they answer. On a new install it ends by
+# printing the address and the one-time setup code: you make the first admin in the browser, in the setup wizard.
+# It never replaces infra\.env, a database or an admin, and it asks nothing.
 # Run on an app that's already installed, it backs the database up first. For a new version, use .\update.ps1.
+# Headless (no browser)? After it finishes: .\compose.ps1 exec api python -m homelab_kit.core.cli users create-admin <you>
 # Windows PowerShell 5.1 or PowerShell 7.
 
 # No $ErrorActionPreference = 'Stop': when its output is redirected, Windows PowerShell turns a native command's
@@ -152,18 +154,6 @@ if (-not $fresh) {
     Assert-LastCommand
 }
 
-$users = Invoke-Cli users list
-Assert-LastCommand
-if (@($users | Where-Object { $_ -match ' admin$' }).Count -gt 0) {
-    Write-Host 'An admin already exists.'
-} else {
-    $admin = Read-Host 'Username for the first admin'
-    if (-not $admin -or -not $admin.Trim()) { Stop-Install 'No username given. Run this again and type one.' }
-    Write-Host "Now choose their password (at least 12 characters). It isn't shown as you type."
-    & $compose run --rm api python -m homelab_kit.core.cli users create-admin $admin.Trim()
-    if ($LASTEXITCODE -ne 0) { Stop-Install 'No admin was made. Run this again to try once more.' }
-}
-
 Write-Host 'Starting the API, the web UI and the worker (this can take half a minute)...'
 & $compose up -d --wait
 if ($LASTEXITCODE -ne 0) {
@@ -175,7 +165,18 @@ if ($LASTEXITCODE -ne 0) {
 $port = Get-Setting 'HOMELAB_KIT_API_PORT'
 if (-not $port) { $port = '8150' }
 Write-Host ''
-Write-Host "Done. Open http://127.0.0.1:$port and sign in as the admin; add everyone else on the People page."
+# Exit 0 with the code while setup is needed; 1 once an admin exists. The code is in the API's log too.
+$code = & $compose exec -T api python -m homelab_kit.core.cli setup code 2>$null
+if ($LASTEXITCODE -eq 0 -and $code) {
+    Write-Host "Done. To finish, open http://127.0.0.1:$port/setup and make the first admin there."
+    Write-Host 'The setup wizard asks for this one-time code:'
+    Write-Host ''
+    Write-Host "    $(@($code)[-1])"
+    Write-Host ''
+    Write-Host "(It's also in the API's log: .\compose.ps1 logs api. It stops working once the admin exists.)"
+} else {
+    Write-Host "Done. Open http://127.0.0.1:$port and sign in as an admin; add everyone else on the People page."
+}
 Write-Host 'It answers on this computer only. To use it from your other devices, see infra/README.md,'
 Write-Host "`"Run it on a Mac for your tailnet`" (tailscale serve --bg http://127.0.0.1:$port)."
 if (-not (Get-Setting 'HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST')) {

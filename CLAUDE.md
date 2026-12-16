@@ -24,6 +24,7 @@ end to end.
 | A database table or column | A model on `Base` in `features/<name>/models.py`, then `homelab_kit db revision -m "..."` | `notes/models.py`, [migrations/](packages/homelab_kit/src/homelab_kit/migrations/README.md) |
 | API endpoints | `features/<name>/routes.py`, a `router` under `/api/<name>` with `CURRENT_USER` or `ADMIN`, sessions from `DATABASE` | `notes/routes.py`, [users/](packages/homelab_kit/src/homelab_kit/features/users/README.md#protect-a-route) |
 | A background job | `features/<name>/jobs.py` `register(app)`, plus a schedule in `content/schedules.toml` | `notes/jobs.py` |
+| A first-run setup step (an API key, an address) | `features/<name>/setup_steps.py`: `STEPS` with fields and a validator | `notifications/setup_steps.py`, [setup/](packages/homelab_kit/src/homelab_kit/features/setup/README.md#add-a-step-for-your-app) |
 | Telling users about something | `NotificationsService.notify(...)` from the route or job where it happens | `notes/routes.py`, [notifications/](packages/homelab_kit/src/homelab_kit/features/notifications/README.md) |
 | A setting | A field with a default on `AppConfig` in `core/config.py`; in `configs/base` only if it differs | [configs/](configs/README.md) |
 | A secret | `configs/local/homelab_kit.toml` or a `HOMELAB_KIT_*` variable, never a tracked file | `configs/local/homelab_kit.example.toml` |
@@ -75,9 +76,12 @@ New features need no registration: `features/__init__.py` finds every folder. Ap
 
 **Security (ask before changing any of these)**
 - Every route needs a signed-in user: give each router `CURRENT_USER`, or `ADMIN` for admin-only routes, from
-  `features/users/auth.py`. Only `/livez`, `/api/auth/status`, sign-in, `/docs` and the web UI are open. The web UI's
-  `ACCESS` only hides pages; the API's check is the one that counts.
-- The API refuses to listen beyond loopback until an active admin exists. Keep it.
+  `features/users/auth.py`. Only `/livez`, `/api/auth/status`, sign-in, sign-up (when setup opened it), the setup
+  wizard (until an admin exists, with the code), `/docs` and the web UI are open. The web UI's `ACCESS` only hides
+  pages; the API's check is the one that counts.
+- Until an admin exists the only open door is the setup wizard (`features/setup`), and it needs the one-time setup
+  code from the server's console or `var/data/setup-code.txt`. Keep the code out of HTTP responses and the JSON log,
+  keep the rate limits, and keep the claim atomic (the `setup_state` row) and locked for good after.
 - Passwords are scrypt hashes and tokens are stored only as SHA-256; a new token is shown once. Never log, return or
   store a password or token in the clear, and never put one in an audit entry (`record` refuses them).
 - Cookie requests that change something need `X-Requested-With: homelab_kit` (CSRF). Never allow cookies across origins
@@ -152,7 +156,8 @@ uv run homelab_kit validate                                    # config, content
 uv run homelab_kit db revision -m "add due date"               # the next migration, from the models
 uv run homelab_kit db upgrade                                  # apply migrations (startup does too)
 uv run homelab_kit backup now                                  # snapshot the database into var/backups
-uv run homelab_kit users create-admin <you>                    # the first admin (then sign in at :8150)
+uv run homelab_kit setup code                                  # the setup wizard's code (open :8150/setup)
+uv run homelab_kit users create-admin <you>                    # headless: the first admin, without the wizard
 uv run python scripts/ci/check.py [--e2e] [--postgres]   # everything CI checks
 ./install.sh   /   ./update.sh   /   ./compose.sh ps       # Docker: install, update, any Compose command
 .\install.ps1  /   .\update.ps1  /   .\compose.ps1 ps     # the same on Windows (PowerShell)

@@ -1,6 +1,7 @@
 /**
  * The frame around every page: the top bar (brand, sections, theme, account) and, on phones, a bottom bar with the
- * same sections. Anyone not signed in is sent to the sign-in page.
+ * same sections. Until the first-run setup is done every page goes to the setup wizard; after that, anyone not signed
+ * in is sent to the sign-in page.
  */
 
 import type { ReactNode } from "react";
@@ -64,17 +65,19 @@ function Account() {
 
 export function Shell({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
-  const { user } = useSession();
+  const { user, status } = useSession();
   const signingIn = pathname === "/sign-in";
+  const settingUp = pathname === "/setup";
 
-  if (user === undefined) {
+  if (user === undefined || status === undefined) {
     return (
       <div className="loading-screen">
         <Spinner size="lg" label="Loading" />
       </div>
     );
   }
-  if (!user && !signingIn) {
+  if (status.setup && !settingUp) return <Navigate to="/setup" replace />;
+  if (!user && !signingIn && !settingUp) {
     return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search)}`} replace />;
   }
 
@@ -93,7 +96,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="brand-mark" aria-hidden>
               ▤
             </span>
-            Homelab Kit
+            {status.app_name}
           </span>
         }
         items={user ? SECTIONS.map((s) => ({ label: s.label, href: s.href, active: isActive(s.href, pathname) })) : []}

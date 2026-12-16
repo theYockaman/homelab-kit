@@ -1397,6 +1397,156 @@
     }
    }
   },
+  "/api/setup": {
+   "get": {
+    "tags": [
+     "setup"
+    ],
+    "summary": "Info",
+    "description": "Whether setup is needed and, while it is, the steps and defaults the wizard draws.",
+    "operationId": "info_api_setup_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SetupInfo"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "setup"
+    ],
+    "summary": "Finish",
+    "description": "Finish setup: make the first admin, store the basics and the steps, lock the wizard, and sign the admin in.\n409 when setup is done (including a claim that lost a race), 422 when a value is wrong (nothing is kept).",
+    "operationId": "finish_api_setup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetupIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoginOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/setup/code": {
+   "post": {
+    "tags": [
+     "setup"
+    ],
+    "summary": "Check Code",
+    "description": "Check the setup code before the wizard goes on (204, or 403 when wrong).",
+    "operationId": "check_code_api_setup_code_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/setup/steps/{step_id}": {
+   "post": {
+    "tags": [
+     "setup"
+    ],
+    "summary": "Check Step",
+    "description": "Check one step's values as the wizard leaves it: ``admin``, ``basics`` or a feature's step.",
+    "operationId": "check_step_api_setup_steps__step_id__post",
+    "parameters": [
+     {
+      "name": "step_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Step Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StepCheck"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StepResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/tasks": {
    "get": {
     "tags": [
@@ -1799,7 +1949,7 @@
      "auth"
     ],
     "summary": "Status",
-    "description": "Whether any user exists (the sign-in page says how to make the first admin when none does).",
+    "description": "Whether any user exists and whether setup is needed (the web UI then opens the setup wizard).",
     "operationId": "status_api_auth_status_get",
     "responses": {
      "200": {
@@ -1835,6 +1985,48 @@
     },
     "responses": {
      "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoginOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/signup": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Signup",
+    "description": "Make your own staff account and sign in, when sign-up is open (set in setup). Otherwise 403: an admin adds\npeople on the Users page.",
+    "operationId": "signup_api_auth_signup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
       "description": "Successful Response",
       "content": {
        "application/json": {
@@ -2283,6 +2475,25 @@
     "title": "Action",
     "description": "One thing a task can do (install, uninstall, back up...)."
    },
+   "AdminIn": {
+    "properties": {
+     "username": {
+      "type": "string",
+      "title": "Username"
+     },
+     "password": {
+      "type": "string",
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "username",
+     "password"
+    ],
+    "title": "AdminIn",
+    "description": "The first admin's account."
+   },
    "ApiToken": {
     "properties": {
      "id": {
@@ -2355,6 +2566,35 @@
     "title": "AppKey",
     "description": "The app's public key, to add to a server's authorized_keys yourself."
    },
+   "Basics": {
+    "properties": {
+     "app_name": {
+      "type": "string",
+      "title": "App Name"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     },
+     "signup_mode": {
+      "type": "string",
+      "enum": [
+       "open",
+       "invite",
+       "off"
+      ],
+      "title": "Signup Mode"
+     }
+    },
+    "type": "object",
+    "required": [
+     "app_name",
+     "timezone",
+     "signup_mode"
+    ],
+    "title": "Basics",
+    "description": "What the wizard's \"App basics\" step sets."
+   },
    "Channels": {
     "properties": {
      "email": {
@@ -2373,6 +2613,20 @@
     ],
     "title": "Channels",
     "description": "Which channels this server can send on, so the Account page can say so."
+   },
+   "CodeIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "title": "CodeIn",
+    "description": "The setup code, as typed."
    },
    "ConfigEntry": {
     "properties": {
@@ -2806,6 +3060,76 @@
     "type": "object",
     "title": "Facts",
     "description": "What ``gather`` found. Unknown numbers are None."
+   },
+   "Field": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "required": {
+      "type": "boolean",
+      "title": "Required"
+     },
+     "help": {
+      "type": "string",
+      "title": "Help"
+     },
+     "placeholder": {
+      "type": "string",
+      "title": "Placeholder"
+     },
+     "options": {
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Options"
+     },
+     "default": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default"
+     },
+     "secret": {
+      "type": "boolean",
+      "title": "Secret"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "label",
+     "kind",
+     "required",
+     "help",
+     "placeholder",
+     "options",
+     "default",
+     "secret"
+    ],
+    "title": "Field",
+    "description": "A field of a step, as the wizard draws it."
    },
    "HTTPValidationError": {
     "properties": {
@@ -4100,6 +4424,107 @@
     "title": "RunIn",
     "description": "What a caller sends to start a run."
    },
+   "SetupIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "admin": {
+      "$ref": "#/components/schemas/AdminIn"
+     },
+     "basics": {
+      "$ref": "#/components/schemas/Basics"
+     },
+     "steps": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Steps",
+      "default": {}
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "admin",
+     "basics"
+    ],
+    "title": "SetupIn",
+    "description": "Everything the wizard collected. ``steps`` maps a step id to its values, or null when skipped."
+   },
+   "SetupInfo": {
+    "properties": {
+     "needed": {
+      "type": "boolean",
+      "title": "Needed"
+     },
+     "min_password": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Password"
+     },
+     "defaults": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Basics"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "signup_modes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signup Modes"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Step"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
+     }
+    },
+    "type": "object",
+    "required": [
+     "needed"
+    ],
+    "title": "SetupInfo",
+    "description": "What the wizard needs to draw itself. When setup is done, only ``needed: false``."
+   },
    "SpeedIn": {
     "properties": {
      "download_mb": {
@@ -4197,6 +4622,31 @@
      "users": {
       "type": "boolean",
       "title": "Users"
+     },
+     "setup": {
+      "type": "boolean",
+      "title": "Setup",
+      "default": false
+     },
+     "app_name": {
+      "type": "string",
+      "title": "App Name",
+      "default": "Homelab Kit"
+     },
+     "signup": {
+      "type": "string",
+      "enum": [
+       "open",
+       "invite",
+       "off"
+      ],
+      "title": "Signup",
+      "default": "invite"
+     },
+     "min_password": {
+      "type": "integer",
+      "title": "Min Password",
+      "default": 12
      }
     },
     "type": "object",
@@ -4204,7 +4654,112 @@
      "users"
     ],
     "title": "Status",
-    "description": "Whether anyone can sign in yet."
+    "description": "What the sign-in page needs before anyone signs in: whether anyone can sign in yet, whether the setup\nwizard is open, the app's name, whether sign-up is open, and the shortest password allowed."
+   },
+   "Step": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "optional": {
+      "type": "boolean",
+      "title": "Optional"
+     },
+     "component": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Component"
+     },
+     "extra": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Extra"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/Field"
+      },
+      "type": "array",
+      "title": "Fields"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "description",
+     "optional",
+     "component",
+     "extra",
+     "fields"
+    ],
+    "title": "Step",
+    "description": "A step a feature added (see ``steps.py``)."
+   },
+   "StepCheck": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "values": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Values",
+      "default": {}
+     }
+    },
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "title": "StepCheck",
+    "description": "One step's values to check, with the setup code."
+   },
+   "StepResult": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message",
+      "default": ""
+     },
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok"
+    ],
+    "title": "StepResult",
+    "description": "Whether a step's values are fine; when not, the message and the field it's about."
    },
    "TaskInfo": {
     "properties": {

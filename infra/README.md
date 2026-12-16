@@ -13,13 +13,13 @@ The Docker image and the Compose stack for the web UI and the API.
 With Docker running, the scripts in the repository root do the usual jobs. Each is safe to run again:
 
 ```sh
-./install.sh              # build, make the first admin (asks for a name and password), start, wait until it answers
+./install.sh              # build, start, wait until it answers, print the setup address and its one-time code
 ./install.sh --postgres   # the same on Postgres: a random password goes into infra/.env (first install only)
 ./update.sh               # after getting new files: build, stop, back up ("pre-update"), migrate, start
 ./compose.sh logs -f api  # any other Compose command, from any folder; adds --profile postgres on Postgres
 ```
 
-`install.sh` never replaces `infra/.env`, a database or an admin, and backs up an existing database before touching
+`install.sh` asks nothing and never replaces `infra/.env`, a database or an admin, and backs up an existing database before touching
 it. If `update.sh`'s backup or a migration fails, it starts the old version again.
 
 **On Windows**, with Docker Desktop, the PowerShell versions take the same options and do the same steps:
@@ -32,16 +32,18 @@ The same steps by hand, from the repository root:
 
 ```sh
 docker compose -f infra/compose.yaml build
-docker compose -f infra/compose.yaml run --rm api python -m homelab_kit.core.cli users create-admin <you>   # once; see "Security"
 docker compose -f infra/compose.yaml up -d                  # http://127.0.0.1:8150 (API + web UI)
 docker compose -f infra/compose.yaml --profile dev up -d    # also http://127.0.0.1:5200 (Vite, hot reload)
 docker compose -f infra/compose.yaml logs -f api
 docker compose -f infra/compose.yaml --profile dev down     # add -v to delete the database volume too
 ```
 
-Sign in to the web UI as that admin and add everyone else on the **Users** page. For a terminal or a script, make a
+On a new install, open http://127.0.0.1:8150/setup and make the first admin with the one-time setup code from
+`./compose.sh logs api` (or `./compose.sh exec api python -m homelab_kit.core.cli setup code`). No browser?
+`./compose.sh run --rm api python -m homelab_kit.core.cli users create-admin <you>` makes the admin instead and
+closes the wizard. Add everyone else on the **People** page. For a terminal or a script, make a
 personal token on the **Account** page: `curl -H "Authorization: Bearer $HOMELAB_KIT_TOKEN" http://127.0.0.1:8150/health`.
-Locked out? `docker compose -f infra/compose.yaml run --rm api python -m homelab_kit.core.cli users set-password <you>`.
+Locked out? `docker compose -f infra/compose.yaml run --rm api python -m homelab_kit.core.cli users reset-password <you>`.
 
 `infra/.env`, which Compose reads automatically, is the place for settings such as `HOMELAB_KIT_DB_PASSWORD`. It is
 gitignored and excluded from the image.
@@ -120,9 +122,11 @@ variables in your shell or `infra/.env`; unset means off. See
 
 ## Security
 
-- Inside a container the API must listen on `0.0.0.0`, so it refuses to start until an active admin exists (it
-  logs the `users create-admin` command to run). Every route but `/livez`, `/api/auth/status`, sign-in and the web
-  UI needs a signed-in user.
+- Until an admin exists, the only thing anyone can do is the setup wizard, and it needs the one-time setup code
+  that only the server's log and data folder hold. Its endpoints are rate-limited, it's locked for good once setup
+  finishes (enforced by the API, in one transaction, so two people can't both claim it), and the code is never in
+  an HTTP response. Every route but `/livez`, `/api/auth/status`, sign-in, the setup wizard and the web UI needs a
+  signed-in user.
 - Host ports bind to `127.0.0.1` only. To reach the stack from your own devices, use
   [Tailscale](#run-it-on-a-mac-for-your-tailnet) rather than changing `ports`. To open it to a wider network,
   change the host side of `ports` in `compose.yaml` and put TLS in front of it.
@@ -141,8 +145,8 @@ The ports stay on `127.0.0.1`; Tailscale forwards to them on the Mac itself.
 
 1. **Install** Docker Desktop and the Tailscale app, and sign in to Tailscale. In the tailnet's admin console, turn
    on MagicDNS and HTTPS certificates (DNS page).
-2. **Start the stack** with `./install.sh` from the repository root (see [Run it](#run-it)). It makes the first
-   admin and waits until the app answers on `http://127.0.0.1:8150`. Install new versions later with `./update.sh`.
+2. **Start the stack** with `./install.sh` from the repository root (see [Run it](#run-it)). It waits until
+   the app answers on `http://127.0.0.1:8150`, then prints the setup address and code: make the first admin there. Install new versions later with `./update.sh`.
 
 3. **Serve it on the tailnet.** The Mac app's CLI is inside the app bundle:
 

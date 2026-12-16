@@ -4,7 +4,7 @@ import { appUrl, isInternal, isSafeExternal, offlinePage } from "../src/config.j
 describe("appUrl", () => {
   it("defaults to the local API and honours HOMELAB_KIT_URL", () => {
     expect(appUrl({}).href).toBe("http://127.0.0.1:8150/");
-    expect(appUrl({ HOMELAB_KIT_URL: " https://homelab_kit.example.com " }).href).toBe("https://homelab_kit.example.com/");
+    expect(appUrl({ HOMELAB_KIT_URL: " https://homelab-kit.example.com " }).href).toBe("https://homelab-kit.example.com/");
   });
 
   it("refuses non-http addresses", () => {

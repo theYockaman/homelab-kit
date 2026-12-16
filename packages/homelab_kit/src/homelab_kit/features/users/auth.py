@@ -19,7 +19,6 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from homelab_kit.core.actor import Actor
-from homelab_kit.core.config import NAME
 from homelab_kit.core.lifecycle import App
 from homelab_kit.core.web import DATABASE, current_app
 from homelab_kit.features.users.service import User, UsersService
@@ -28,20 +27,6 @@ SESSION_COOKIE = "homelab_kit_session"
 CSRF_HEADER = "X-Requested-With"
 CSRF_VALUE = "homelab_kit"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
-
-
-def check_exposure(app: App) -> None:
-    """Refuse to listen beyond this machine until an active admin exists (nobody could manage it otherwise).
-
-    Raises RuntimeError, which makes the API's startup fail with this message."""
-    if app.cfg.api_host in LOOPBACK:
-        return
-    with app.session() as session:
-        admins = UsersService(session).count(role="admin", active_only=True)
-    if not admins:
-        raise RuntimeError(f"{NAME}: api_host={app.cfg.api_host} needs an admin first: "
-                         f"run `{NAME} users create-admin <username>` on this machine")
 
 
 def bearer(request: Request) -> str | None:

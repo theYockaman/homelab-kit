@@ -17,9 +17,10 @@ from pydantic import BaseModel
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from homelab_kit.core.config import NotificationSettings
+from homelab_kit.core.config import AppConfig, NotificationSettings
 from homelab_kit.core.db import utc_now
 from homelab_kit.core.logging import get_logger
+from homelab_kit.features.instance.service import InstanceSettings
 from homelab_kit.features.notifications import channels
 from homelab_kit.features.notifications.models import DeliveryRow, NotificationRow, PreferenceRow
 from homelab_kit.features.users.models import UserRow
@@ -79,6 +80,15 @@ def clean(preferences: Preferences) -> Preferences:
     if preferences.push and not topic:
         raise ValueError("push needs an ntfy topic")
     return Preferences(email=preferences.email, email_address=address, push=preferences.push, ntfy_topic=topic)
+
+
+def settings_for(session: Session, cfg: AppConfig) -> NotificationSettings:
+    """The config's channel settings, with the public URL the setup wizard stored when the config has none."""
+    settings = cfg.notifications
+    if settings.public_url:
+        return settings
+    chosen = InstanceSettings(session, cfg).get("notifications.public_url")
+    return settings.model_copy(update={"public_url": chosen}) if chosen else settings
 
 
 class NotificationsService:

@@ -30,6 +30,8 @@ uv run python -c "import json; from homelab_kit_api.main import app; open('apps/
 | `/runs`, `/runs/:id` | Every run, and one run's live log | everyone (cancelling: admins) |
 | `/network` | Ping, DNS lookup, port check of your own hosts, speed test | everyone |
 | `/settings`, `/people` | Theme, password, the app's SSH public key; who can sign in | everyone / admins |
+| `/setup` | First-run wizard: setup code, first admin, app basics, notification links. Every page goes here until it's done | no sign-in (needs the setup code) |
+| `/sign-in` | Sign in, or make your own member account when setup opened sign-up | no sign-in |
 
 Task forms are generated from each action's JSON schema (`GET /api/tasks`) by the kit's `SchemaForm`; secret fields
 come marked `"secret": true` and render as password inputs. Every run is a dry run unless you switch it off, and a real

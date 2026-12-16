@@ -46,7 +46,7 @@ function fakeApi(input: RequestInfo | URL, init?: RequestInit): Promise<Response
   const method = init?.method ?? "GET";
   if (method !== "GET") posted.push({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
   if (path === "/auth/me") return Promise.resolve(signedIn ? json({ id: 1, username: "ada", role: "admin", active: true, created_at: "2026-01-01T00:00:00Z" }) : json({ detail: "Sign in first" }, 401));
-  if (path === "/auth/status") return Promise.resolve(json({ users: true }));
+  if (path === "/auth/status") return Promise.resolve(json({ users: true, setup: false, app_name: "Homelab Kit", signup: "invite", min_password: 12 }));
   if (path === "/auth/login") {
     signedIn = true;
     return Promise.resolve(json({ user: { id: 1, username: "ada", role: "admin", active: true, created_at: "2026-01-01T00:00:00Z" } }));

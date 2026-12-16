@@ -34,6 +34,10 @@ export type SetupStep = S["Step"];
 export type StepField = S["Field"];
 export type StepResult = S["StepResult"];
 export type Basics = S["Basics"];
+/** An account `homelab_kit setup reset --keep-data` disabled, which the new admin can take over with all it owns. */
+export type Takeover = S["Takeover"];
+/** The password minimum when the API can't be asked; the server's own rule (`[auth] min_password_length`) wins. */
+export const MIN_PASSWORD = 8;
 /** One step's values, by field name. */
 export type StepValues = Record<string, unknown>;
 
@@ -124,10 +128,12 @@ export const networkApi = {
  */
 export const setupApi = {
   info: () => request<SetupInfo>("/setup"),
-  checkCode: (code: string) => request<void>("/setup/code", { method: "POST", body: { code } }),
+  /** The old accounts the new admin can take over (empty on a new install) when the code is right. */
+  checkCode: async (code: string) =>
+    (await request<{ takeover?: Takeover[] }>("/setup/code", { method: "POST", body: { code } }))?.takeover ?? [],
   checkStep: (code: string, step: string, values: StepValues) =>
     request<StepResult>(`/setup/steps/${encodeURIComponent(step)}`, { method: "POST", body: { code, values } }),
   /** Make the admin, store the basics and the steps, lock the wizard, and sign the admin in. */
-  finish: async (body: { code: string; admin: { username: string; password: string }; basics: Basics; steps: Record<string, StepValues | null> }) =>
+  finish: async (body: { code: string; admin: { username: string; password: string; takeover?: number | null }; basics: Basics; steps: Record<string, StepValues | null> }) =>
     (await request<{ user: User }>("/setup", { method: "POST", body })).user,
 };

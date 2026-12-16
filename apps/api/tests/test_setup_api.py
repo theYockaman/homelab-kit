@@ -76,7 +76,7 @@ def body(client: TestClient, **changes: Any) -> dict[str, Any]:
 def test_info_lists_the_steps_while_setup_is_needed(fresh: TestClient) -> None:
     """GET is open: the defaults, the password minimum and each step's schema, with no secret or code."""
     info = fresh.get("/api/setup").json()
-    assert info["needed"] is True and info["min_password"] == 12
+    assert info["needed"] is True and info["min_password"] == 8
     assert info["defaults"] == {"app_name": "Homelab Kit", "timezone": "America/Chicago", "signup_mode": "invite"}
     assert info["signup_modes"] == ["open", "invite", "off"]
     assert [step["id"] for step in info["steps"]] == ["tmdb"]
@@ -93,12 +93,12 @@ def test_the_template_offers_its_notifications_step(tmp_path: Path) -> None:
 
 
 def test_the_code_is_checked_and_never_echoed(fresh: TestClient) -> None:
-    """Wrong code: 403 with directions, never the code; right code (any case or spacing): 204."""
+    """Wrong code: 403 with directions, never the code; right code (any case or spacing): 200, no old accounts."""
     wrong = fresh.post("/api/setup/code", headers=BROWSER, json={"code": "AAAA-AAAA-AAAA"})
     assert wrong.status_code == 403 and "server's log" in wrong.json()["detail"]
     assert code.normalize(the_code(fresh)) not in wrong.text
     right = fresh.post("/api/setup/code", headers=BROWSER, json={"code": the_code(fresh).lower().replace("-", " ")})
-    assert right.status_code == 204 and right.content == b""
+    assert right.status_code == 200 and right.json() == {"takeover": []}
 
 
 def test_writes_need_the_browser_header(fresh: TestClient) -> None:
@@ -120,7 +120,7 @@ def test_wrong_codes_are_rate_limited(fresh: TestClient) -> None:
 def test_every_write_is_rate_limited(fresh: TestClient) -> None:
     """Sixty writes of any kind per address per window, right code or not."""
     for _ in range(60):
-        assert fresh.post("/api/setup/code", headers=BROWSER, json={"code": the_code(fresh)}).status_code == 204
+        assert fresh.post("/api/setup/code", headers=BROWSER, json={"code": the_code(fresh)}).status_code == 200
     assert fresh.post("/api/setup/code", headers=BROWSER, json={"code": the_code(fresh)}).status_code == 429
 
 
@@ -169,7 +169,7 @@ def test_finishing_signs_the_admin_in_and_locks_setup(fresh: TestClient) -> None
     assert "good-key" not in done.text and code.normalize(secret) not in done.text
     assert fresh.get("/api/auth/me").json()["username"] == "ada"
     assert fresh.get("/api/auth/status").json() | {} == {"users": True, "setup": False, "app_name": "Our App",
-                                                          "signup": "invite", "min_password": 12}
+                                                          "signup": "invite", "min_password": 8}
 
     assert fresh.get("/api/setup").json() == {"needed": False}
     assert code.read(fresh.app.state.app.cfg) is None
@@ -189,7 +189,7 @@ def test_a_wrong_value_on_finish_keeps_nothing(fresh: TestClient) -> None:
     assert bad.status_code == 422 and "TMDB" in bad.json()["detail"]
     short = fresh.post("/api/setup", headers=BROWSER,
                        json=body(fresh, admin={"username": "ada", "password": "short"}))
-    assert short.status_code == 422 and "12 to 256" in short.json()["detail"]
+    assert short.status_code == 422 and "8 to 256" in short.json()["detail"]
     assert fresh.get("/api/setup").json()["needed"] is True
     assert fresh.post("/api/setup", headers=BROWSER, json=body(fresh)).status_code == 201
 
@@ -250,3 +250,95 @@ def test_signup_follows_the_mode_chosen_in_setup(tmp_path: Path) -> None:
         for _ in range(8):
             started.post("/api/auth/signup", headers=BROWSER, json={"username": "x", "password": "y"})
         assert started.post("/api/auth/signup", headers=BROWSER, json=new).status_code == 429
+
+
+def reset_setup(client: TestClient) -> None:
+    """``homelab_kit setup reset --keep-data``, as the operator runs it on the server."""
+    from homelab_kit.core.actor import Actor
+    from homelab_kit.features.setup.service import SetupService
+
+    app = client.app.state.app
+    with app.session() as session:
+        SetupService(session, app.cfg).reset(Actor.system("cli"))
+
+
+def test_a_reset_install_is_set_up_again_and_the_new_admin_takes_over_the_old_one(fresh: TestClient) -> None:
+    """After a reset the data stays, old sign-ins stop working, the old accounts are listed only behind the code,
+    and taking one over keeps its id (so everything it owned is the new admin's)."""
+    assert fresh.post("/api/setup", headers=BROWSER, json=body(fresh)).status_code == 201
+    old_id = fresh.get("/api/auth/me").json()["id"]
+    token = fresh.post("/api/auth/tokens", headers=BROWSER, json={"name": "script"}).json()["token"]
+    assert fresh.post("/api/users", headers=BROWSER,
+                      json={"username": "bob", "password": PASSWORD, "role": "staff"}).status_code == 201
+    assert fresh.post("/api/notes", headers=BROWSER, json={"title": "Kept", "body": "data"}).status_code == 201
+
+    reset_setup(fresh)
+    assert fresh.get("/api/auth/me").status_code == 401  # the old session ended
+    assert fresh.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+    info = fresh.get("/api/setup").json()
+    assert info["needed"] is True and "takeover" not in info and "ada" not in str(info)
+    assert fresh.post("/api/setup/code", headers=BROWSER, json={"code": "WRONG-CODE-0000"}).status_code == 403
+    listed = fresh.post("/api/setup/code", headers=BROWSER, json={"code": the_code(fresh)}).json()["takeover"]
+    assert [(o["username"], o["role"]) for o in listed] == [("ada", "admin"), ("bob", "staff")]
+
+    taken = body(fresh, admin={"username": "bob", "password": PASSWORD, "takeover": old_id})
+    clash = fresh.post("/api/setup/steps/admin", headers=BROWSER, json={"code": taken["code"], "values": taken["admin"]})
+    assert clash.json()["ok"] is False and "take that account over" in clash.json()["message"]
+    fresh_name = body(fresh, admin={"username": "bob", "password": PASSWORD})
+    assert fresh.post("/api/setup", headers=BROWSER, json=fresh_name).status_code == 422
+    done = fresh.post("/api/setup", headers=BROWSER,
+                      json=body(fresh, admin={"username": "grace", "password": PASSWORD, "takeover": old_id}))
+    assert done.status_code == 201, done.text
+    assert done.json()["user"] | {} == {"id": old_id, "username": "grace", "role": "admin", "active": True} | {
+        key: value for key, value in done.json()["user"].items() if key not in {"id", "username", "role", "active"}}
+    assert [note["title"] for note in fresh.get("/api/notes").json()["items"]] == ["Kept"]
+    users = {user["username"]: user["active"] for user in fresh.get("/api/users").json()}
+    assert users == {"grace": True, "bob": False}
+    assert fresh.get("/api/setup").json() == {"needed": False}
+
+
+def test_only_accounts_the_reset_disabled_can_be_taken_over(fresh: TestClient) -> None:
+    """A made-up id, or a new install with no reset, is refused with the field it's about."""
+    check = fresh.post("/api/setup/steps/admin", headers=BROWSER,
+                       json={"code": the_code(fresh), "values": {"username": "ada", "password": PASSWORD,
+                                                                 "takeover": 99}})
+    assert check.json() == {"ok": False, "message": "That old account can't be taken over", "field": "takeover"}
+
+
+def tailnet_client(tmp_path: Path, **settings: Any) -> TestClient:
+    """The app as the user reaches it over Tailscale: plain http at the machine's tailnet name."""
+    for folder in ("content", "packages"):
+        (tmp_path / folder).mkdir(exist_ok=True)
+    return TestClient(create_app(load_config(tmp_path, use_local=False, **settings)), base_url="http://nathan-pc:8140")
+
+
+def test_setup_and_sign_in_work_over_plain_http_at_a_tailnet_name(tmp_path: Path) -> None:
+    """Host nathan-pc:8140 with the page's own Origin: the wizard finishes, the cookie isn't Secure-only (plain http
+    would drop it), and the session works. A page on another site is refused, even with the browser header."""
+    page = {**BROWSER, "Origin": "http://nathan-pc:8140"}
+    with tailnet_client(tmp_path) as client:
+        assert client.post("/api/setup/code", headers=page, json={"code": the_code(client)}).status_code == 200
+        done = client.post("/api/setup", headers=page, json={"code": the_code(client), "basics": BASICS, "steps": {},
+                                                             "admin": {"username": "ada", "password": PASSWORD}})
+        assert done.status_code == 201, done.text
+        cookie = done.headers["set-cookie"].lower()
+        assert "httponly" in cookie and "samesite=lax" in cookie and "secure" not in cookie
+        assert client.get("/api/auth/me").json()["username"] == "ada"
+        note = client.post("/api/notes", headers=page, json={"title": "Over the tailnet", "body": ""})
+        assert note.status_code == 201, note.text
+
+        evil = {**BROWSER, "Origin": "http://evil.example"}
+        refused = client.post("/api/notes", headers=evil, json={"title": "Forged", "body": ""})
+        assert refused.status_code == 403 and "evil.example" in refused.json()["detail"]
+        client.cookies.clear()
+        login = client.post("/api/auth/login", headers=page, json={"username": "ada", "password": PASSWORD})
+        assert login.status_code == 200
+
+
+def test_allowed_hosts_limits_the_names_the_app_answers_to(tmp_path: Path) -> None:
+    """With allowed_hosts set, a listed tailnet name and localhost work and any other Host gets 400."""
+    with tailnet_client(tmp_path, allowed_hosts=["nathan-pc", "*.ts.net"]) as client:
+        assert client.get("/livez").status_code == 200
+        assert client.get("/livez", headers={"Host": "nathan-pc.tail1234.ts.net:8140"}).status_code == 200
+        assert client.get("/livez", headers={"Host": "127.0.0.1:8140"}).status_code == 200
+        assert client.get("/livez", headers={"Host": "rebound.example:8140"}).status_code == 400

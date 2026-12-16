@@ -107,7 +107,8 @@ http://127.0.0.1:8150/setup; every page goes there until it's done. It asks for:
    - Docker: `./compose.sh logs api` (Windows: `.\compose.ps1 logs api`), or
      `./compose.sh exec api python -m homelab_kit.core.cli setup code`.
    - Directly: `var/data/setup-code.txt`, `var/logs`, or `uv run homelab_kit setup code`.
-2. **The admin's name and password** (at least 12 characters).
+2. **The admin's name and password** (at least 8 characters). If the install already has data (see below), it
+   offers to take over the old admin account instead, keeping everything it made.
 3. **The app's name, time zone, and who can join**: invite only (admins add people on the People page; the
    default), open (anyone who can reach the app makes their own read-only account), or off.
 4. **Notification links** (optional): the address people use to reach the app, for links in emails.
@@ -115,6 +116,15 @@ http://127.0.0.1:8150/setup; every page goes there until it's done. It asks for:
 Finishing signs you in, and the code stops working for good. On a machine with no browser, make the admin from a
 terminal instead, which also closes the wizard: `uv run homelab_kit users create-admin <you>` (or
 `./compose.sh run --rm api python -m homelab_kit.core.cli users create-admin <you>` in Docker).
+
+To hand a running install back to the wizard without losing anything (say, nobody remembers the admin password and
+you'd rather start over than reset it): back up, then run `homelab_kit setup reset --keep-data` (Docker:
+`./compose.sh exec api python -m homelab_kit.core.cli setup reset --keep-data`) and restart the app. The old accounts
+are disabled, not deleted, and the wizard offers to take one over.
+
+**Reaching it by another name** (a tailnet name like `http://my-pc:8150`, or a LAN address) works over plain http.
+To answer only to names you list, set `allowed_hosts` in `configs/local/homelab_kit.toml` (or
+`HOMELAB_KIT_ALLOWED_HOSTS='["my-pc"]'`, a JSON list); localhost always works.
 
 ## Updating
 

@@ -1465,7 +1465,7 @@
      "setup"
     ],
     "summary": "Check Code",
-    "description": "Check the setup code before the wizard goes on (204, or 403 when wrong).",
+    "description": "Check the setup code before the wizard goes on (403 when wrong), and list the accounts it can take over.",
     "operationId": "check_code_api_setup_code_post",
     "requestBody": {
      "content": {
@@ -1478,8 +1478,15 @@
      "required": true
     },
     "responses": {
-     "204": {
-      "description": "Successful Response"
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CodeOk"
+        }
+       }
+      }
      },
      "422": {
       "description": "Validation Error",
@@ -2484,6 +2491,17 @@
      "password": {
       "type": "string",
       "title": "Password"
+     },
+     "takeover": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Takeover"
      }
     },
     "type": "object",
@@ -2492,7 +2510,7 @@
      "password"
     ],
     "title": "AdminIn",
-    "description": "The first admin's account."
+    "description": "The first admin's account. ``takeover`` is the id of an old account to become (after ``reset``)."
    },
    "ApiToken": {
     "properties": {
@@ -2627,6 +2645,23 @@
     ],
     "title": "CodeIn",
     "description": "The setup code, as typed."
+   },
+   "CodeOk": {
+    "properties": {
+     "takeover": {
+      "items": {
+       "$ref": "#/components/schemas/Takeover"
+      },
+      "type": "array",
+      "title": "Takeover"
+     }
+    },
+    "type": "object",
+    "required": [
+     "takeover"
+    ],
+    "title": "CodeOk",
+    "description": "The code is right. ``takeover``: old accounts the new admin can become (empty on a new install)."
    },
    "ConfigEntry": {
     "properties": {
@@ -4646,7 +4681,7 @@
      "min_password": {
       "type": "integer",
       "title": "Min Password",
-      "default": 12
+      "default": 8
      }
     },
     "type": "object",
@@ -4760,6 +4795,30 @@
     ],
     "title": "StepResult",
     "description": "Whether a step's values are fine; when not, the message and the field it's about."
+   },
+   "Takeover": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "username": {
+      "type": "string",
+      "title": "Username"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "username",
+     "role"
+    ],
+    "title": "Takeover",
+    "description": "An account ``reset`` disabled, which the new admin can take over with everything it owns."
    },
    "TaskInfo": {
     "properties": {

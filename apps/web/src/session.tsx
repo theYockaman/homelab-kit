@@ -4,7 +4,7 @@
  */
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { type AuthStatus, authApi, onSignedOut, type User } from "./api";
+import { type AuthStatus, authApi, MIN_PASSWORD, onSignedOut, type User } from "./api";
 
 interface Session {
   /** Undefined while the first check runs; null when nobody is signed in. */
@@ -24,7 +24,7 @@ interface Session {
 const SessionContext = createContext<Session | null>(null);
 
 /** If the status can't be read, assume setup is done: the sign-in page still works, and the wizard says so. */
-const UNKNOWN: AuthStatus = { users: true, setup: false, app_name: "Homelab Kit", signup: "invite", min_password: 12 };
+const UNKNOWN: AuthStatus = { users: true, setup: false, app_name: "Homelab Kit", signup: "invite", min_password: MIN_PASSWORD };
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);

@@ -3,5 +3,6 @@ app_name = "Homelab Kit"
 api_host = "127.0.0.1"
 api_port = 8150
 cors_origins = []
+allowed_hosts = []   # empty: any host name (see AppConfig); localhost always works
 log_level = "INFO"
 timezone = "America/Chicago"

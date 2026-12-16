@@ -15,6 +15,8 @@ that relies on the cookie and changes something (anything but GET, HEAD, OPTIONS
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -38,9 +40,26 @@ def bearer(request: Request) -> str | None:
 
 
 def require_browser_header(request: Request) -> None:
-    """Refuse a state-changing cookie request without ``X-Requested-With: homelab_kit`` (CSRF protection)."""
-    if request.method not in SAFE_METHODS and request.headers.get(CSRF_HEADER) != CSRF_VALUE:
+    """Refuse a state-changing cookie request without ``X-Requested-With: homelab_kit``, or from a page on another site
+    (CSRF protection). Works over plain http on any address the app is reached by (localhost, a tailnet name)."""
+    if request.method in SAFE_METHODS:
+        return
+    if request.headers.get(CSRF_HEADER) != CSRF_VALUE:
         raise HTTPException(status_code=403, detail=f"Missing the {CSRF_HEADER}: {CSRF_VALUE} header")
+    origin = request.headers.get("origin")
+    if origin is not None and not trusted_origin(request, origin):
+        raise HTTPException(status_code=403, detail=f"Requests from {origin} aren't allowed: open the app at its own "
+                                                    "address, or add that origin to cors_origins")
+
+
+def trusted_origin(request: Request, origin: str) -> bool:
+    """Whether a browser's ``Origin`` is the app itself (same host and port as the request, whatever the scheme, so
+    a TLS proxy in front still matches), or one the config names (``cors_origins``, ``notifications.public_url``)."""
+    if urlsplit(origin).netloc.lower() == request.headers.get("host", "").lower():
+        return True
+    cfg = current_app(request).cfg
+    named = {*cfg.cors_origins, cfg.notifications.public_url or ""}
+    return origin.rstrip("/").lower() in {entry.rstrip("/").lower() for entry in named if entry}
 
 
 def credential(request: Request) -> str | None:

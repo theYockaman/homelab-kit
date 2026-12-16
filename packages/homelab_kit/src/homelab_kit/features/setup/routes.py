@@ -8,7 +8,8 @@ Open to anyone (nobody can sign in yet), so every write is guarded:
 - ``X-Requested-With: homelab_kit``, as for any browser write;
 - the lock: once setup is finished every write answers 409, and ``GET`` says only ``{"needed": false}``.
 
-The code is never in a response. Neither is any value a step stores.
+The code is never in a response. Neither is any value a step stores. After ``homelab_kit setup reset --keep-data`` the
+old accounts the new admin can take over are listed only once the code is right (``POST /api/setup/code``).
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from homelab_kit.core.ratelimit import RateLimit
 from homelab_kit.core.web import DATABASE, client_key, current_app
 from homelab_kit.features.instance.service import SIGNUP_MODES, Basics, InstanceSettings
 from homelab_kit.features.setup import code
-from homelab_kit.features.setup.service import AdminIn, Problem, SetupDone, SetupService
+from homelab_kit.features.setup.service import AdminIn, Problem, SetupDone, SetupService, Takeover
 from homelab_kit.features.setup.steps import SetupStep, discover
 from homelab_kit.features.users.auth import require_browser_header
 from homelab_kit.features.users.routes import LoginOut, start_session
@@ -80,6 +81,12 @@ class CodeIn(BaseModel):
     """The setup code, as typed."""
 
     code: str
+
+
+class CodeOk(BaseModel):
+    """The code is right. ``takeover``: old accounts the new admin can become (empty on a new install)."""
+
+    takeover: list[Takeover]
 
 
 class StepCheck(BaseModel):
@@ -152,10 +159,11 @@ def info(session: Session = DATABASE, app: App = Depends(current_app),
                      steps=[Step.model_validate(step.schema()) for step in steps])
 
 
-@api.post("/code", status_code=204)
-def check_code(body: CodeIn, request: Request, session: Session = DATABASE, app: App = Depends(current_app)) -> None:
-    """Check the setup code before the wizard goes on (204, or 403 when wrong)."""
+@api.post("/code")
+def check_code(body: CodeIn, request: Request, session: Session = DATABASE, app: App = Depends(current_app)) -> CodeOk:
+    """Check the setup code before the wizard goes on (403 when wrong), and list the accounts it can take over."""
     guard(request, session, app, body.code)
+    return CodeOk(takeover=SetupService(session, app.cfg).takeover_options())
 
 
 @api.post("/steps/{step_id}")

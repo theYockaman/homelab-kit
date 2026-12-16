@@ -49,7 +49,7 @@ class AuthSettings(BaseModel):
     lockout_attempts: int = Field(default=5, ge=1)       # wrong passwords for one username...
     lockout_minutes: int = Field(default=15, ge=1)       # ...within this window lock it for this long
     secure_cookie: bool | None = None                    # None: Secure when the request came over https
-    min_password_length: int = Field(default=12, ge=8, le=256)  # never below 8
+    min_password_length: int = Field(default=8, ge=8, le=256)  # apps may raise it, never below 8
 
 
 class EmailSettings(BaseModel):
@@ -125,10 +125,17 @@ class AppConfig(BaseModel):
     app_name: str = "Homelab Kit"
     api_host: str = "127.0.0.1"
     api_port: int = 8150
+    # The port people reach the API at when it differs from api_port (Docker's host port), for the setup address
+    # the API prints. infra/compose.yaml sets it from HOMELAB_KIT_API_PORT.
+    host_port: int | None = None
     # SQLite in var/data by default. For Postgres: postgresql+psycopg://user:password@host:5432/name, set in
     # configs/local or HOMELAB_KIT_DATABASE_URL only, since it holds a password.
     database_url: str | None = Field(default=None, repr=False)
     cors_origins: list[str] = []
+    # Host names the API answers to, e.g. ["nathan-pc", "nathan-pc.tail1234.ts.net", "100.111.135.58"]
+    # ("*.ts.net" works too). Empty: any host, since a container can't see the names it is reached by (a tailnet
+    # name, a LAN address). localhost, 127.0.0.1 and ::1 always work.
+    allowed_hosts: list[str] = []
     log_level: str = "INFO"
     timezone: str = "America/Chicago"
     backups: BackupSettings = BackupSettings()

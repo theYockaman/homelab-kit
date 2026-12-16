@@ -72,6 +72,25 @@ def test_a_damaged_code_file_is_replaced(cfg: AppConfig) -> None:
     assert len(code.ensure(cfg)) == code.LENGTH
 
 
+def test_clear_waits_out_a_reader_holding_the_file(cfg: AppConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On Windows a request reading the code blocks its delete for a moment: clear retries instead of failing the
+    request that just finished setup."""
+    code.ensure(cfg)
+    real_unlink = type(code.code_file(cfg)).unlink
+    tries: list[int] = []
+
+    def busy_twice(path: os.PathLike, missing_ok: bool = False) -> None:
+        """Fail like a file another process has open, twice, then delete."""
+        tries.append(1)
+        if len(tries) <= 2:
+            raise PermissionError(32, "The process cannot access the file")
+        real_unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(type(code.code_file(cfg)), "unlink", busy_twice)
+    code.clear(cfg)
+    assert len(tries) == 3 and code.read(cfg) is None
+
+
 def test_announce_prints_the_code_and_where_to_use_it(cfg: AppConfig) -> None:
     """The console banner names the address and the file."""
     out = io.StringIO()
@@ -80,6 +99,9 @@ def test_announce_prints_the_code_and_where_to_use_it(cfg: AppConfig) -> None:
     assert "ABCD-EFGH-JKLM" in text_out
     assert f"http://127.0.0.1:{cfg.api_port}/setup" in text_out
     assert str(code.code_file(cfg)) in text_out
+    behind_docker = io.StringIO()
+    code.announce(cfg.model_copy(update={"host_port": 8230}), "ABCDEFGHJKLM", behind_docker)
+    assert "http://127.0.0.1:8230/setup" in behind_docker.getvalue()  # the host's port, not the container's
 
 
 async def test_prepare_prints_the_code_to_the_console_but_never_the_log_file(
@@ -393,3 +415,30 @@ def test_cli_setup_status_and_code(cfg: AppConfig, monkeypatch: pytest.MonkeyPat
     assert cli.main(["setup", "code"]) == 1
     assert "setup is done" in capsys.readouterr().out
     assert cli.main(["setup", "status"]) == 0
+
+
+def test_cli_setup_reset_keeps_the_data_and_opens_the_wizard(cfg: AppConfig, monkeypatch: pytest.MonkeyPatch,
+                                                            capsys: pytest.CaptureFixture[str]) -> None:
+    """``homelab_kit setup reset --keep-data`` disables the admin (never deletes it), prints a new code, and offers the
+    old admin to take over. Without ``--keep-data`` it refuses."""
+    monkeypatch.setenv("HOMELAB_KIT_ROOT", str(cfg.paths.root))
+    monkeypatch.setenv("HOMELAB_KIT_USE_LOCAL_CONFIG", "false")
+    monkeypatch.setattr(sys, "stdin", io.StringIO(PASSWORD + "\n"))
+    assert cli.main(["users", "create-admin", "ada", "--password-stdin"]) == 0
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        cli.main(["setup", "reset"])
+    assert cli.main(["setup", "status"]) == 0 and "setup is done" in capsys.readouterr().out
+    assert cli.main(["setup", "reset", "--keep-data"]) == 0
+    printed = capsys.readouterr().out
+    assert "disabled 1 account(s) (ada)" in printed and "all content kept" in printed
+    assert code.normalize(printed.split("this code: ")[1].splitlines()[0]) == code.read(cfg)
+    engine = database.make_engine(cfg.db_url)
+    try:
+        with App(cfg=cfg, engine=engine).session() as session:
+            service = SetupService(session, cfg)
+            assert service.needed()
+            assert [(o.username, o.role) for o in service.takeover_options()] == [("ada", "admin")]
+            assert UsersService(session, cfg.auth).count() == 1
+    finally:
+        engine.dispose()

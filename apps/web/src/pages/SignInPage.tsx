@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, Input, PasswordInput } from "@theyockaman/ui";
+import { MIN_PASSWORD } from "../api";
 import { messageOf } from "../lib/format";
 import { useSession } from "../session";
 
@@ -24,7 +25,7 @@ export function SignInPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const canJoin = status?.signup === "open";
-  const min = status?.min_password ?? 12;
+  const min = status?.min_password ?? MIN_PASSWORD;
   const appName = status?.app_name ?? "Homelab Kit";
 
   useEffect(() => {

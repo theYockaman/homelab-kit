@@ -84,7 +84,7 @@ def test_sign_in_is_required(anonymous: TestClient) -> None:
     """Without a sign-in, health and feature routes answer 401; livez and the sign-in status don't need one."""
     assert anonymous.get("/livez").status_code == 200
     assert anonymous.get("/api/auth/status").json() == {"users": True, "setup": False, "app_name": "Homelab Kit",
-                                                         "signup": "invite", "min_password": 12}
+                                                         "signup": "invite", "min_password": 8}
     for path in ("/health", "/api/notes", "/api/auth/me", "/api/users"):
         assert anonymous.get(path).status_code == 401, path
     for header in ("Bearer nope", "Bearer ses_nope", "Bearer tok_nope", "Basic YWRtaW46eA=="):
@@ -97,7 +97,7 @@ def test_status_says_when_nobody_can_sign_in(tmp_path: Path) -> None:
     """A new app has no users and needs setup: the web UI opens the setup wizard."""
     with make_client(tmp_path) as started:
         assert started.get("/api/auth/status").json() == {"users": False, "setup": True, "app_name": "Homelab Kit",
-                                                          "signup": "invite", "min_password": 12}
+                                                          "signup": "invite", "min_password": 8}
 
 
 def test_cookie_sign_in_and_the_csrf_header(anonymous: TestClient) -> None:

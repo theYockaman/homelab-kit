@@ -1,7 +1,8 @@
 /**
  * The first-run setup wizard at /setup. A new install has no admin; until it has one every page comes here.
  *
- * Welcome (the one-time setup code from the server's log) → the admin account → app basics (name, time zone, who can
+ * Welcome (the one-time setup code from the server's log) → the admin account (or, after `homelab_kit setup reset
+ * --keep-data`, taking over an old account with everything it owns) → app basics (name, time zone, who can
  * join) → one screen per step a feature adds in its `setup_steps.py` → done, signed in. The server checks each screen
  * as you leave it (`/api/setup/steps/<id>`) and everything again on Finish. A wrong code goes back to Welcome; setup
  * finished elsewhere goes to sign-in.
@@ -24,7 +25,19 @@ import {
   Wizard,
   type WizardStep,
 } from "@theyockaman/ui";
-import { ApiError, type Basics, type SetupInfo, type SetupStep, type SignupMode, type StepField, type StepValues, setupApi, type User } from "../api";
+import {
+  ApiError,
+  type Basics,
+  MIN_PASSWORD,
+  type SetupInfo,
+  type SetupStep,
+  type SignupMode,
+  type StepField,
+  type StepValues,
+  setupApi,
+  type Takeover,
+  type User,
+} from "../api";
 import { messageOf } from "../lib/format";
 import { useSession } from "../session";
 
@@ -97,6 +110,9 @@ export function SetupPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [welcomeError, setWelcomeError] = useState<string | null>(null);
   const [admin, setAdmin] = useState<User | null>(null);
+  /** Old accounts `setup reset --keep-data` disabled (null until the code is checked), and the one to become. */
+  const [options, setOptions] = useState<Takeover[] | null>(null);
+  const [takeover, setTakeover] = useState<number | null>(null);
 
   // Once, on arrival: finishing changes the session's status, and loading again then would find setup done and
   // leave before the Done screen.
@@ -117,7 +133,8 @@ export function SetupPage() {
       .catch((e) => setLoadError(messageOf(e)));
   }, [navigate, reloadStatus]);
 
-  const min = info?.min_password ?? 12;
+  const min = info?.min_password ?? MIN_PASSWORD;
+  const takenOver = options?.find((o) => o.id === takeover);
   const featureSteps = useMemo(() => info?.steps ?? [], [info]);
   const appName = basics?.app_name.trim() || status?.app_name || "Homelab Kit";
 
@@ -177,6 +194,8 @@ export function SetupPage() {
             You're signed in as <strong>{admin.username}</strong> (admin).
           </p>
           <ul className="setup-next">
+            {takenOver && <li>You took over {takenOver.username}'s account: everything it made is yours.</li>}
+            {options && options.length > (takenOver ? 1 : 0) && <li>The other old accounts stay disabled. Turn them back on on the People page.</li>}
             <li>Add a server on the Hosts page, trust its key, and install the app's key.</li>
             <li>Add people on the People page (in the account menu).</li>
             <li>
@@ -225,7 +244,13 @@ export function SetupPage() {
     validate: async () => {
       setWelcomeError(null);
       try {
-        await setupApi.checkCode(code.trim());
+        const found = await setupApi.checkCode(code.trim());
+        if (options === null) {
+          // First time through: offer to keep the old admin's data, under its old name.
+          setOptions(found);
+          setTakeover(found[0]?.id ?? null);
+          if (!username && found[0]) setUsername(found[0].username);
+        }
         setCode(code.trim());
         return true;
       } catch (e) {
@@ -245,6 +270,33 @@ export function SetupPage() {
       <div className="stack">
         <h2>Create the admin account</h2>
         <p className="muted">The admin can add servers, run tasks and add people.</p>
+        {options && options.length > 0 && (
+          <RadioGroup
+            label="Existing data found"
+            name="takeover"
+            value={takeover === null ? "" : String(takeover)}
+            error={errors["admin.takeover"]}
+            onChange={(chosen) => {
+              const next = chosen === "" ? null : Number(chosen);
+              // Follow the choice with the name, unless someone typed their own.
+              const typed = username.trim();
+              if (!typed || typed === takenOver?.username) setUsername(options.find((o) => o.id === next)?.username ?? "");
+              setTakeover(next);
+            }}
+            options={[
+              ...options.map((o) => ({
+                value: String(o.id),
+                label: `Take over ${o.username} (${o.role === "admin" ? "admin" : "member"})`,
+                description: `You become this account with the name and password below, and keep everything ${o.username} made.`,
+              })),
+              {
+                value: "",
+                label: "Start fresh",
+                description: "A new account. The old accounts and their data stay, disabled: turn them back on on the People page.",
+              },
+            ]}
+          />
+        )}
         <Input
           label="Username"
           name="username"
@@ -282,7 +334,7 @@ export function SetupPage() {
       if (!username.trim()) return "Choose a username.";
       if (password.length < min) return `Use at least ${min} characters for the password.`;
       if (password !== confirm) return "The two passwords don't match. Type the same password in both.";
-      return checkWith("admin", { username: username.trim(), password });
+      return checkWith("admin", { username: username.trim(), password, takeover });
     },
   };
 
@@ -363,7 +415,7 @@ export function SetupPage() {
     try {
       const made = await setupApi.finish({
         code,
-        admin: { username: username.trim(), password },
+        admin: { username: username.trim(), password, takeover },
         basics: { ...basics, app_name: basics.app_name.trim() },
         steps: Object.fromEntries(featureSteps.map((s) => [s.id, skipped[s.id] ? null : (values[s.id] ?? {})])),
       });

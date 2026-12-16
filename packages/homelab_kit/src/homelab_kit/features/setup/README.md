@@ -26,9 +26,9 @@ admin in. After that setup is locked for good.
 | Call | Does |
 | --- | --- |
 | `GET /api/setup` | While needed: `{needed: true, min_password, defaults, signup_modes, steps}`. After: `{needed: false}` |
-| `POST /api/setup/code` `{code}` | 204 when the code is right |
+| `POST /api/setup/code` `{code}` | When the code is right: `{takeover: [{id, username, role}]}`, the old accounts a reset left (empty on a new install) |
 | `POST /api/setup/steps/<id>` `{code, values}` | Checks one step (`admin`, `basics` or a feature's): `{ok, message, field}` |
-| `POST /api/setup` `{code, admin, basics, steps}` | Finishes setup: 201, the admin, and the session cookie |
+| `POST /api/setup` `{code, admin, basics, steps}` | Finishes setup: 201, the admin, and the session cookie. `admin.takeover` (an id from the list above) makes that old account the admin instead of a new one |
 
 Every `POST` checks, in order: 60 writes per client address per 15 minutes (429), `X-Requested-With: homelab_kit` (403),
 the lock (409 once setup is done), 10 wrong codes per address and 50 from everywhere per 15 minutes (429), then the
@@ -72,3 +72,23 @@ links in email and push open.
 `homelab_kit users create-admin <you>` (or `--password-stdin` for scripts) still works and locks the wizard. `homelab_kit setup
 code` prints the code; `homelab_kit setup status` says whether setup is needed. `homelab_kit users reset-password <you>` is the
 way back in for a locked-out admin.
+
+## Set up a running install again, keeping its data
+
+`homelab_kit setup reset --keep-data` (in Docker: `docker compose -f infra/compose.yaml exec api python -m
+homelab_kit.core.cli setup reset --keep-data`) opens the wizard again on an install that already has users and content.
+It changes accounts only, never content:
+
+- every active account is **disabled, not deleted**, so nothing that points at a user (what they made, the audit
+  log) goes with it;
+- every session ends and every API token is revoked;
+- the setup lock is deleted and a new code is printed (restart the API, `docker compose ... restart api`, so its
+  log shows the code too).
+
+The wizard's admin step then says **Existing data found** and offers to take over one of those accounts, the old
+admin first: that account becomes the new admin, with the name and password typed in the wizard, so everything it
+owned is theirs and its id never changes. "Start fresh" makes a new admin instead. The other old accounts stay
+disabled until an admin turns them back on in **Users**.
+
+Back up first (`homelab_kit backup now`), and try it on a copy of the database before a live one. `--keep-data` is
+required: there is no reset that deletes data.

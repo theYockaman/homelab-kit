@@ -551,7 +551,7 @@ export interface paths {
         put?: never;
         /**
          * Check Code
-         * @description Check the setup code before the wizard goes on (204, or 403 when wrong).
+         * @description Check the setup code before the wizard goes on (403 when wrong), and list the accounts it can take over.
          */
         post: operations["check_code_api_setup_code_post"];
         delete?: never;
@@ -1023,13 +1023,15 @@ export interface components {
         };
         /**
          * AdminIn
-         * @description The first admin's account.
+         * @description The first admin's account. ``takeover`` is the id of an old account to become (after ``reset``).
          */
         AdminIn: {
             /** Username */
             username: string;
             /** Password */
             password: string;
+            /** Takeover */
+            takeover?: number | null;
         };
         /**
          * ApiToken
@@ -1091,6 +1093,14 @@ export interface components {
         CodeIn: {
             /** Code */
             code: string;
+        };
+        /**
+         * CodeOk
+         * @description The code is right. ``takeover``: old accounts the new admin can become (empty on a new install).
+         */
+        CodeOk: {
+            /** Takeover */
+            takeover: components["schemas"]["Takeover"][];
         };
         /**
          * ConfigEntry
@@ -1942,7 +1952,7 @@ export interface components {
             signup: "open" | "invite" | "off";
             /**
              * Min Password
-             * @default 12
+             * @default 8
              */
             min_password: number;
         };
@@ -1997,6 +2007,18 @@ export interface components {
             message: string;
             /** Field */
             field?: string | null;
+        };
+        /**
+         * Takeover
+         * @description An account ``reset`` disabled, which the new admin can take over with everything it owns.
+         */
+        Takeover: {
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
+            /** Role */
+            role: string;
         };
         /**
          * TaskInfo
@@ -3100,11 +3122,13 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CodeOk"];
+                };
             };
             /** @description Validation Error */
             422: {

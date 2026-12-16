@@ -16,6 +16,7 @@ import os
 import re
 import secrets
 import sys
+import time
 from pathlib import Path
 from typing import TextIO
 
@@ -83,13 +84,21 @@ def matches(cfg: AppConfig, given: str) -> bool:
 
 
 def clear(cfg: AppConfig) -> None:
-    """Delete the code: setup is done."""
-    code_file(cfg).unlink(missing_ok=True)
+    """Delete the code: setup is done. On Windows a request reading the file at that moment blocks the delete, so try
+    a few times; a file left behind is harmless (setup is locked in the database, so the code is never checked
+    again) and the next start deletes it."""
+    path = code_file(cfg)
+    for attempt in range(20):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            time.sleep(0.05 * (attempt + 1))
 
 
 def announce(cfg: AppConfig, code: str, stream: TextIO | None = None) -> None:
     """Print the code and where to use it to the console (never to the JSON log file)."""
-    base = (cfg.notifications.public_url or f"http://127.0.0.1:{cfg.api_port}").rstrip("/")
+    base = (cfg.notifications.public_url or f"http://127.0.0.1:{cfg.host_port or cfg.api_port}").rstrip("/")
     lines = [
         "",
         "=" * 64,

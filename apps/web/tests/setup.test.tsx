@@ -15,7 +15,7 @@ const empty = (status: number) => new Response(null, { status });
 
 const INFO = {
   needed: true,
-  min_password: 12,
+  min_password: 8,
   defaults: { app_name: "Homelab Kit", timezone: "America/Chicago", signup_mode: "invite" },
   signup_modes: ["open", "invite", "off"],
   steps: [
@@ -35,6 +35,7 @@ let setupNeeded = true;
 let signup = "invite";
 let finishStatus = 201;
 let laterCodeWrong = false;
+let oldAccounts: { id: number; username: string; role: string }[] = [];
 let adminProblem: { ok: boolean; message: string; field: string | null } | null = null;
 const posted: { path: string; body: Record<string, unknown> }[] = [];
 
@@ -47,11 +48,14 @@ function fakeApi(input: RequestInfo | URL, init?: RequestInit): Promise<Response
   if (method !== "GET" && headers.get("X-Requested-With") !== "homelab_kit") return Promise.resolve(json({ detail: "no header" }, 403));
   if (path === "/auth/me") return Promise.resolve(json({ detail: "Sign in first" }, 401));
   if (path === "/auth/status") {
-    return Promise.resolve(json({ users: !setupNeeded, setup: setupNeeded, app_name: "Homelab Kit", signup, min_password: 12 }));
+    return Promise.resolve(json({ users: !setupNeeded, setup: setupNeeded, app_name: "Homelab Kit", signup, min_password: 8 }));
   }
   if (path === "/auth/signup") return Promise.resolve(json({ user: { ...ADMIN, id: 2, username: body.username, role: "staff" } }, 201));
   if (path === "/setup" && method === "GET") return Promise.resolve(json(setupNeeded ? INFO : { needed: false }));
-  if (path === "/setup/code") return Promise.resolve(body.code === CODE ? empty(204) : json({ detail: "That setup code is wrong" }, 403));
+  if (path === "/setup/code") {
+    if (body.code !== CODE) return Promise.resolve(json({ detail: "That setup code is wrong" }, 403));
+    return Promise.resolve(oldAccounts.length ? json({ takeover: oldAccounts }) : empty(204));
+  }
   if (path.startsWith("/setup/steps/")) {
     if (laterCodeWrong) return Promise.resolve(json({ detail: "That setup code is wrong" }, 403));
     if (path.endsWith("/admin") && adminProblem) return Promise.resolve(json(adminProblem));
@@ -75,6 +79,7 @@ beforeEach(() => {
   finishStatus = 201;
   laterCodeWrong = false;
   adminProblem = null;
+  oldAccounts = [];
   posted.length = 0;
   vi.stubGlobal("fetch", vi.fn(fakeApi));
   window.history.pushState({}, "", "/");
@@ -150,7 +155,7 @@ describe("the setup wizard", () => {
     type(/^Password(?! again)/, "short");
     type(/Password again/, "short");
     next();
-    expect(await screen.findByText(/Use at least 12 characters/)).toBeTruthy();
+    expect(await screen.findByText(/Use at least 8 characters/)).toBeTruthy();
     type(/^Password(?! again)/, "correct horse battery");
     type(/Password again/, "correct horse batteries");
     next();
@@ -196,6 +201,41 @@ describe("the setup wizard", () => {
     window.history.pushState({}, "", "/setup");
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  });
+});
+
+describe("taking over after `setup reset --keep-data`", () => {
+  it("offers the old admin, fills in its name, and sends its id", async () => {
+    oldAccounts = [{ id: 7, username: "ada", role: "admin" }];
+    await throughWelcome();
+    expect(screen.getByText("Existing data found")).toBeTruthy();
+    expect((screen.getByLabelText(/Take over ada/) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText(/Username/) as HTMLInputElement).value).toBe("ada");
+    type(/^Password(?! again)/, "correct horse battery");
+    type(/Password again/, "correct horse battery");
+    next();
+    await screen.findByRole("heading", { name: "App basics" });
+    expect(posted.find((p) => p.path === "/setup/steps/admin")?.body).toMatchObject({ values: { username: "ada", takeover: 7 } });
+    next();
+    await screen.findByRole("heading", { name: "Notification links" });
+    fireEvent.click(screen.getByLabelText(/Skip this for now/));
+    next();
+    expect(await screen.findByText(/You took over ada's account/)).toBeTruthy();
+    expect(posted.find((p) => p.path === "/setup")?.body).toMatchObject({ admin: { username: "ada", takeover: 7 } });
+  });
+
+  it("can start fresh instead, and then the name is yours to choose", async () => {
+    oldAccounts = [{ id: 7, username: "ada", role: "admin" }];
+    await throughWelcome();
+    fireEvent.click(screen.getByLabelText(/Start fresh/));
+    expect((screen.getByLabelText(/Username/) as HTMLInputElement).value).toBe("");
+    await throughAdmin();
+    expect(posted.find((p) => p.path === "/setup/steps/admin")?.body).toMatchObject({ values: { takeover: null } });
+  });
+
+  it("asks nothing about old data on a new install", async () => {
+    await throughWelcome();
+    expect(screen.queryByText("Existing data found")).toBeNull();
   });
 });
 

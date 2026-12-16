@@ -41,7 +41,9 @@ Every router needs one of them: nothing is open by default except `/livez`, `/ap
 | `homelab-kit-cli`, scripts | `Authorization: Bearer tok_...` | **Account > API tokens** in the web UI |
 
 - A cookie request that changes something (not GET, HEAD or OPTIONS) must also send `X-Requested-With: homelab_kit`, so
-  another site can't use the cookie (CSRF). The web client always sends it. Sign-in needs it too.
+  another site can't use the cookie (CSRF). The web client always sends it. Sign-in needs it too. When the browser
+  sends an `Origin`, it must be the app's own address (the same host and port as the request, so plain http at a
+  tailnet name works) or one in `cors_origins` / `notifications.public_url`; anything else is 403.
 - Tokens are random and stored only as their SHA-256; passwords only as scrypt hashes. A new API token is shown
   once.
 - Sessions last `[auth] session_days` (30). Signing out ends that session; changing your password ends your other
@@ -52,7 +54,7 @@ Every router needs one of them: nothing is open by default except `/livez`, `/ap
 
 - **Roles:** `admin` (everything, plus `/api/users`) and `staff` (everything else). The last active admin can't be
   demoted or deactivated.
-- **Passwords:** 12 to 256 characters. `[auth] min_password_length` changes the 12, but never below 8.
+- **Passwords:** 8 to 256 characters. `[auth] min_password_length` (or `HOMELAB_KIT_AUTH__MIN_PASSWORD_LENGTH`) raises the 8; it can never go below 8.
 - **Lockout:** `[auth] lockout_attempts` (5) wrong passwords for one username within `lockout_minutes` (15) lock that
   username for that long, even with the right password. A wrong username, a wrong password, an inactive user and a
   locked one all get the same `401`. An admin setting the password lifts it.

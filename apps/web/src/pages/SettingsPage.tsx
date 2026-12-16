@@ -1,8 +1,9 @@
 import { type FormEvent, useState } from "react";
 import { Alert, Button, Card, CodeBlock, PageHeader, PasswordInput, SegmentedControl, useTheme, useToast } from "@theyockaman/ui";
-import { authApi, hostsApi } from "../api";
+import { authApi, hostsApi, MIN_PASSWORD } from "../api";
 import { messageOf } from "../lib/format";
 import { useLoad } from "../lib/useLoad";
+import { useSession } from "../session";
 
 function Appearance() {
   const { mode, setMode } = useTheme();
@@ -24,6 +25,7 @@ function Appearance() {
 
 function Password() {
   const toast = useToast();
+  const min = useSession().status?.min_password ?? MIN_PASSWORD;
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ function Password() {
     <Card title="Your password">
       <form onSubmit={submit} className="stack narrow">
         <PasswordInput label="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
-        <PasswordInput label="New password" autoComplete="new-password" showStrength value={next} onChange={(e) => setNext(e.target.value)} required />
+        <PasswordInput label="New password" autoComplete="new-password" showStrength hint={`At least ${min} characters.`} minLength={min} value={next} onChange={(e) => setNext(e.target.value)} required />
         {error && <Alert variant="danger">{error}</Alert>}
         <div>
           <Button type="submit" loading={busy} disabled={!current || !next}>

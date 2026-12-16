@@ -2,13 +2,14 @@
 
 import { type FormEvent, useState } from "react";
 import { Alert, Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, PasswordInput, Select, Skeleton, useToast } from "@theyockaman/ui";
-import { type Role, type User, usersApi } from "../api";
+import { MIN_PASSWORD, type Role, type User, usersApi } from "../api";
 import { ago, messageOf } from "../lib/format";
 import { useLoad } from "../lib/useLoad";
 import { useSession } from "../session";
 
 function AddPerson({ onAdded }: { onAdded: (user: User) => void }) {
   const toast = useToast();
+  const min = useSession().status?.min_password ?? MIN_PASSWORD;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>("staff");
@@ -34,7 +35,7 @@ function AddPerson({ onAdded }: { onAdded: (user: User) => void }) {
     <Card title="Add someone" subtitle="Share the username and password with them yourself.">
       <form onSubmit={submit} className="add-person">
         <Input label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" required />
-        <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+        <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={min} title={`At least ${min} characters`} required />
         <Select
           label="Role"
           value={role}

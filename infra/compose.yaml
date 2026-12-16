@@ -41,7 +41,9 @@ services:
       dockerfile: infra/Dockerfile
       target: api
     image: homelab-kit-api
-    environment: *app-environment
+    environment:
+      <<: *app-environment
+      HOMELAB_KIT_HOST_PORT: ${HOMELAB_KIT_API_PORT:-8150}   # so the setup address the API prints has the host's port
     ports:
       - "127.0.0.1:${HOMELAB_KIT_API_PORT:-8150}:8150"
     volumes:

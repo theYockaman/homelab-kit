@@ -45,9 +45,19 @@ def test_create_checks_names_and_passwords(users: UsersService) -> None:
     alice = users.create("Alice", PASSWORD, "admin")
     assert (alice.username, alice.role, alice.active) == ("alice", "admin", True)
     assert users.by_username("ALICE") == alice
-    for name, password in (("alice", PASSWORD), ("a", PASSWORD), ("has space", PASSWORD), ("bob", "too short")):
+    for name, password in (("alice", PASSWORD), ("a", PASSWORD), ("has space", PASSWORD), ("bob", "7 chars")):
         with pytest.raises(ValueError):
             users.create(name, password)
+    assert users.count() == 1
+
+
+def test_a_name_taken_by_a_racing_request_is_a_value_error(users: UsersService,
+                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two requests that both pass the name check: the second one's insert fails as "taken" (422), not a 500."""
+    users.create("ada", PASSWORD)
+    monkeypatch.setattr(users, "row_named", lambda _name: None)  # as if the other insert landed after our check
+    with pytest.raises(ValueError, match="taken"):
+        users.create("ada", PASSWORD)
     assert users.count() == 1
 
 
@@ -141,16 +151,30 @@ def test_the_last_admin_stays(users: UsersService) -> None:
         users.update(999, active=False)
 
 
-def test_the_password_minimum_is_configurable_but_never_below_8(session: Session) -> None:
-    """``[auth] min_password_length`` sets the shortest password; the config refuses anything below 8."""
-    eight = UsersService(session, AuthSettings(min_password_length=8))
-    assert eight.create("dora", "8 chars!").username == "dora"
+def test_the_password_minimum_is_8_raisable_but_never_lower(session: Session, tmp_path: Path,
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    """8 by default; ``[auth] min_password_length`` (or ``HOMELAB_KIT_AUTH__MIN_PASSWORD_LENGTH``) raises it; nothing
+    can set it below 8. Creating, resetting and changing a password all follow the same rule."""
+    default = UsersService(session)
+    dora = default.create("dora", "8 chars!")
     with pytest.raises(ValueError, match="8 to 256"):
-        eight.create("ed", "7 chars")
+        default.create("ed", "7 chars")
+    with pytest.raises(ValueError, match="8 to 256"):
+        default.set_password(dora.id, "7 chars")
+    with pytest.raises(ValueError, match="8 to 256"):
+        default.change_password(dora.id, "8 chars!", "7 chars")
     with pytest.raises(ValueError, match="12 to 256"):
-        UsersService(session).create("fay", "eleven char")
+        UsersService(session, AuthSettings(min_password_length=12)).create("fay", "eleven char")
     with pytest.raises(ValueError):
         AuthSettings(min_password_length=7)
+    for folder in ("content", "packages"):
+        (tmp_path / folder).mkdir(exist_ok=True)
+    assert load_config(tmp_path, use_local=False).auth.min_password_length == 8
+    monkeypatch.setenv("HOMELAB_KIT_AUTH__MIN_PASSWORD_LENGTH", "10")
+    assert load_config(tmp_path, use_local=False).auth.min_password_length == 10
+    monkeypatch.setenv("HOMELAB_KIT_AUTH__MIN_PASSWORD_LENGTH", "6")
+    with pytest.raises(ValueError):
+        load_config(tmp_path, use_local=False)
 
 
 def test_the_removed_api_key_fails_with_directions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -187,7 +211,7 @@ def test_cli_users(cfg: AppConfig, monkeypatch: pytest.MonkeyPatch, capsys: pyte
 
     assert run("users", "create-admin", "Alice", "--password-stdin", stdin=PASSWORD + "\n") == 0
     assert run("users", "create", "bob", "--password-stdin", stdin="short\n") == 1
-    assert "12 to 256" in capsys.readouterr().out
+    assert "8 to 256" in capsys.readouterr().out
     assert run("users", "create", "bob", "--password-stdin", stdin=PASSWORD + "\n") == 0
     assert run("users", "deactivate", "alice") == 1
     assert "last active admin" in capsys.readouterr().out

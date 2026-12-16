@@ -17,6 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from homelab_kit.core.actor import Actor
@@ -31,7 +32,7 @@ log = get_logger("users")
 
 Role = Literal["admin", "staff"]
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{1,31}$")
-MIN_PASSWORD = 12      # the default for [auth] min_password_length
+MIN_PASSWORD = 8       # the default for [auth] min_password_length
 FLOOR_PASSWORD = 8     # no setting goes below this
 MAX_PASSWORD = 256
 AUDITED = ("username", "role", "active")
@@ -141,11 +142,53 @@ class UsersService:
         row = UserRow(username=name, password_hash=passwords.hash_password(check_password(password, self.settings.min_password_length)), role=role,
                       active=True)
         self.session.add(row)
-        self.session.flush()
+        try:
+            self.session.flush()
+        except IntegrityError:  # another request made the same name since the check above
+            self.session.rollback()
+            raise ValueError(f"username {name!r} is taken") from None
         record(self.session, self.actor, "user", row.id, "added", name, diff({}, snapshot(row, AUDITED)))
         self.session.commit()
         log.info("users.created", user=name, role=role)
         return to_user(row)
+
+    def take_over(self, user_id: int, username: str, password: str) -> User:
+        """Turn a disabled account into an active admin with a new name and password, so whoever sets the app up
+        again inherits everything that account owns. Ends its sessions and revokes its tokens; ValueError when the
+        name belongs to another account or the password is too short."""
+        row = self.required(user_id)
+        name = check_username(username)
+        other = self.row_named(name)
+        if other is not None and other.id != row.id:
+            raise ValueError(f"username {name!r} is taken")
+        before = snapshot(row, AUDITED)
+        old_name = row.username
+        row.username = name
+        row.password_hash = passwords.hash_password(check_password(password, self.settings.min_password_length))
+        row.role = "admin"
+        row.active = True
+        self.end_sessions(row.id)
+        self.revoke_all_tokens(row.id)
+        self.session.execute(delete(LoginFailureRow).where(LoginFailureRow.username.in_({old_name, name})))
+        try:
+            self.session.flush()
+        except IntegrityError:
+            self.session.rollback()
+            raise ValueError(f"username {name!r} is taken") from None
+        record(self.session, self.actor, "user", row.id, "taken_over", name, diff(before, snapshot(row, AUDITED)))
+        self.session.commit()
+        log.info("users.taken_over", user=name, was=old_name)
+        return to_user(row)
+
+    def revoke_all_tokens(self, user_id: int | None = None) -> int:
+        """Revoke every live API token (of one user, or everyone's); returns how many. The caller commits."""
+        query = select(ApiTokenRow).where(ApiTokenRow.revoked_at.is_(None))
+        if user_id is not None:
+            query = query.where(ApiTokenRow.user_id == user_id)
+        rows = list(self.session.scalars(query))
+        for row in rows:
+            row.revoked_at = utc_now()
+        return len(rows)
 
     def update(self, user_id: int, *, role: Role | None = None, active: bool | None = None) -> User:
         """Change a user's role or active flag. The last active admin can't be demoted or deactivated."""

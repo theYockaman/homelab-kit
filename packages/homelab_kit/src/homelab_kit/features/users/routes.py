@@ -58,7 +58,7 @@ class Status(BaseModel):
     setup: bool = False
     app_name: str = "Homelab Kit"
     signup: SignupMode = "invite"
-    min_password: int = 12
+    min_password: int = 8
 
 
 class PasswordChange(BaseModel):

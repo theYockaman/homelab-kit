@@ -39,6 +39,7 @@ def create_app(cfg: AppConfig | None = None) -> FastAPI:
 
     app = FastAPI(title=cfg.app_name, version="0.1.0", lifespan=lifespan)
     install_cors(app, cfg)
+    install_host_check(app, cfg)
 
     from homelab_kit.features import routers
 
@@ -64,6 +65,20 @@ def create_app(cfg: AppConfig | None = None) -> FastAPI:
 
     mount_web(app, cfg.paths.web_dist)
     return app
+
+
+LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1", "[::1]"]
+
+
+def install_host_check(app: FastAPI, cfg: AppConfig) -> bool:
+    """Answer only to ``allowed_hosts`` (plus localhost) when any are set, against DNS rebinding; returns whether it
+    did. Off by default: inside a container the app can't tell which names (a tailnet name, a LAN address) reach it."""
+    if not cfg.allowed_hosts:
+        return False
+    from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*cfg.allowed_hosts, *LOCAL_HOSTS])
+    return True
 
 
 def install_cors(app: FastAPI, cfg: AppConfig) -> bool:

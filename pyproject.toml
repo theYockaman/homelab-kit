@@ -1,0 +1,22 @@
+# uv workspace root (virtual: not a package itself).
+# Layers import only to the right: apps -> homelab_kit -> utilities-kit.
+[tool.uv.workspace]
+members = [
+    "packages/utilities-kit",
+    "packages/homelab_kit",
+    "apps/api",
+    "apps/cli",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.17.7", "httpx>=0.29.0,<1"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+# Lets one command run every suite from the root: uv run pytest packages apps scripts/tests
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

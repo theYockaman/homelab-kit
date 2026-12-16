@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "docs-links",
+  "description": "Find broken local file links in Markdown documentation without network access.",
+  "entrypoint": "main.py"
+}

@@ -1,0 +1,29 @@
+# Copy to homelab_kit.toml in this folder for private machine overrides (scripts/dev/bootstrap.py does it).
+# That file is gitignored: keep credentials here or in the process environment, never in base/dev/prod.
+env = "dev"
+# api_port = 8150
+# cors_origins = ["http://localhost:5200"]
+# Phones: the iOS app's page is capacitor://localhost, Android's https://localhost (apps/ios, apps/android).
+# cors_origins = ["capacitor://localhost", "https://localhost"]
+# api_host = "0.0.0.0"         # reachable from other devices; needs an admin (homelab_kit users create-admin)
+# [auth]
+# session_days = 30            # how long a sign-in lasts
+# lockout_attempts = 5         # wrong passwords for one username within lockout_minutes lock it that long
+# lockout_minutes = 15
+# secure_cookie = true         # default: Secure when the request came over https
+# [notifications]
+# public_url = "https://homelab_kit.example.com"   # links in email and push open here
+# [notifications.email]
+# host = "smtp.example.com"
+# port = 587                   # security = "starttls" (default), "ssl" (usually port 465) or "none"
+# username = "homelab_kit@example.com"
+# password = "replace-with-the-smtp-password"
+# from_address = "HomelabKit <homelab_kit@example.com>"
+# [notifications.push]
+# server = "https://ntfy.sh"   # or your own ntfy server
+# token = "tk_replace-if-your-server-needs-one"
+# database_url = "postgresql+psycopg://homelab_kit:password@127.0.0.1:5432/homelab_kit"   # default: SQLite in var/data
+# [backups]
+# keep_daily = 7
+# keep_weekly = 4
+

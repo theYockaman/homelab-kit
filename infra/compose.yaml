@@ -1,0 +1,108 @@
+# HomelabKit Compose stack. ./install.sh, ./update.sh and ./compose.sh in the repository root wrap these (.ps1 on
+# Windows). By hand:
+#
+#   docker compose -f infra/compose.yaml build
+#   docker compose -f infra/compose.yaml run --rm api python -m homelab_kit.core.cli users create-admin <you>   # once
+#   docker compose -f infra/compose.yaml up -d              # API + built web UI on http://127.0.0.1:8150
+#   docker compose -f infra/compose.yaml --profile dev up   # adds Vite hot reload on http://127.0.0.1:5200
+#
+# Postgres instead of SQLite (infra/README.md, "Postgres"): set HOMELAB_KIT_DB_PASSWORD and HOMELAB_KIT_DATABASE_URL, then
+#   docker compose -f infra/compose.yaml --profile postgres up --build
+#
+# The API listens on 0.0.0.0 inside the container, so it won't start until an admin exists (the run above).
+# Ports bind to 127.0.0.1 only. Change the host side of "ports" to expose them on your network.
+name: homelab-kit
+
+# Settings the api and the worker share. Secrets (HOMELAB_KIT_DB_PASSWORD, the SMTP password, the ntfy token) come from
+# your shell or infra/.env (gitignored), never from this file.
+x-app-environment: &app-environment
+  HOMELAB_KIT_ENV: ${HOMELAB_KIT_ENV:-prod}
+  # Empty means SQLite in the homelab-kit-var volume. With --profile postgres:
+  # postgresql+psycopg://homelab_kit:<HOMELAB_KIT_DB_PASSWORD>@db:5432/homelab_kit
+  HOMELAB_KIT_DATABASE_URL: ${HOMELAB_KIT_DATABASE_URL:-}
+  # Email and push notifications (packages/homelab_kit/src/homelab_kit/features/notifications/README.md). Empty means off.
+  HOMELAB_KIT_NOTIFICATIONS__PUBLIC_URL: ${HOMELAB_KIT_NOTIFICATIONS__PUBLIC_URL:-}
+  HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST: ${HOMELAB_KIT_NOTIFICATIONS__EMAIL__HOST:-}
+  HOMELAB_KIT_NOTIFICATIONS__EMAIL__PORT: ${HOMELAB_KIT_NOTIFICATIONS__EMAIL__PORT:-587}
+  HOMELAB_KIT_NOTIFICATIONS__EMAIL__USERNAME: ${HOMELAB_KIT_NOTIFICATIONS__EMAIL__USERNAME:-}
+  HOMELAB_KIT_NOTIFICATIONS__EMAIL__PASSWORD: ${HOMELAB_KIT_NOTIFICATIONS__EMAIL__PASSWORD:-}
+  HOMELAB_KIT_NOTIFICATIONS__EMAIL__FROM_ADDRESS: ${HOMELAB_KIT_NOTIFICATIONS__EMAIL__FROM_ADDRESS:-}
+  HOMELAB_KIT_NOTIFICATIONS__PUSH__SERVER: ${HOMELAB_KIT_NOTIFICATIONS__PUSH__SERVER:-}
+  HOMELAB_KIT_NOTIFICATIONS__PUSH__TOKEN: ${HOMELAB_KIT_NOTIFICATIONS__PUSH__TOKEN:-}
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: api
+    image: homelab-kit-api
+    environment: *app-environment
+    ports:
+      - "127.0.0.1:${HOMELAB_KIT_API_PORT:-8150}:8150"
+    volumes:
+      - homelab-kit-var:/app/var
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false        # only there with --profile postgres
+    restart: unless-stopped
+
+  # Background jobs (apps/worker): notification delivery every minute, the daily backup. Same image, settings and
+  # volume as the api, no ports. It starts once the api is healthy, since the api migrates the database.
+  worker:
+    image: homelab-kit-api
+    command: ["python", "apps/worker/main.py"]
+    environment: *app-environment
+    volumes:
+      - homelab-kit-var:/app/var
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      disable: true            # the image's check probes the api's port, which the worker doesn't serve
+    restart: unless-stopped
+
+  # Postgres, only with --profile postgres. The password comes from the environment or infra/.env, never a file
+  # in the repository; the server refuses to start without one.
+  db:
+    profiles: ["postgres"]
+    image: postgres:17
+    environment:
+      POSTGRES_DB: homelab_kit
+      POSTGRES_USER: homelab_kit
+      POSTGRES_PASSWORD: ${HOMELAB_KIT_DB_PASSWORD:-}
+    # No published port: the API reaches it as db:5432 inside Compose, so nothing collides with another stack's
+    # Postgres on this machine. For a shell: docker compose -f infra/compose.yaml exec db psql -U homelab_kit
+    volumes:
+      - homelab-kit-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homelab_kit -d homelab_kit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Vite dev server with hot reload: edit apps/web/src on the host and the browser updates.
+  # It proxies /api, /health and /livez to the api service.
+  web:
+    profiles: ["dev"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: web-dev
+    image: homelab-kit-web-dev
+    environment:
+      HOMELAB_KIT_API_URL: http://api:8150
+    ports:
+      - "127.0.0.1:${HOMELAB_KIT_WEB_PORT:-5200}:5200"
+    volumes:
+      - ../apps/web:/web
+      - /web/node_modules        # keep the container's Linux node_modules, not the host's
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  homelab-kit-var:
+  homelab-kit-db:

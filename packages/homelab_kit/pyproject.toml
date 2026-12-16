@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "homelab-kit"
+version = "0.1.0"
+description = "HomelabKit: core, features and integrations on top of utilities-kit"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "homelab-kit-utilities-kit>=0.1,<1",
+    "pydantic>=2.7,<3",
+    "fastapi>=0.165",  # Depends(scope=..., max_concurrency=...)
+    "sqlalchemy>=2.0,<3",
+    "alembic>=1.13,<2",
+    "psycopg[binary]>=3.3.10,<4",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.29.0,<1", "ruff>=0.17.7"]
+
+[project.scripts]
+homelab_kit = "homelab_kit.core.cli:main"
+
+# Loaded by pytest wherever homelab_kit is installed: --postgres runs any suite on a throwaway Postgres database.
+[project.entry-points.pytest11]
+homelab_kit = "homelab_kit.testing"
+
+[tool.uv.sources]
+homelab-kit-utilities-kit = { workspace = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# Alembic loads these by path, so they ship as data alongside the package.
+[tool.setuptools.package-data]
+homelab_kit = ["migrations/*.py", "migrations/*.mako", "migrations/versions/*.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

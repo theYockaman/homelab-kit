@@ -1,0 +1,41 @@
+# Runtime output never lives in the source tree's history
+var/*
+!var/README.md
+!var/*/README.md
+.env
+*.pid
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+*.tsbuildinfo
+apps/web/coverage/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/ios/www/
+apps/android/www/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Private machine configuration
+configs/local/homelab_kit.toml
+
+# Secrets and machine-local files (the example env files stay tracked)
+.env.*
+!.env.example
+.claude/settings.local.json

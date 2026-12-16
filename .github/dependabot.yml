@@ -1,0 +1,28 @@
+# Dependabot: weekly update PRs for the uv workspace and every Node app, minor and patch bumps grouped into one PR
+# per ecosystem, majors on their own. There is no CI workflow, so check each PR locally before merging:
+#   gh pr checkout <number> && uv sync && uv run python scripts/ci/check.py --e2e
+# A new Node app (a folder with a package-lock.json) must be added to "directories" below;
+# scripts/tests/test_dependabot.py fails until it is.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    groups:
+      python-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm"
+    directories:
+      - "/apps/web"
+      - "/apps/desktop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]

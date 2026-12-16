@@ -1,0 +1,17 @@
+# Worker schedules (apps/worker/main.py). Each entry runs a job kind every N minutes.
+# Job kinds come from each feature's jobs.py; `uv run homelab_kit validate` checks this file parses.
+
+[[schedules]]
+name = "notes-count"
+job = "notes.count"
+every_minutes = 60
+
+[[schedules]]
+name = "daily-backup"
+job = "backups.snapshot"
+every_minutes = 1440
+
+[[schedules]]
+name = "deliver-notifications"
+job = "notifications.deliver"
+every_minutes = 1

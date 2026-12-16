@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "todo-report",
+  "description": "Inventory TODO, FIXME and HACK marker locations in source and documentation.",
+  "entrypoint": "main.py"
+}

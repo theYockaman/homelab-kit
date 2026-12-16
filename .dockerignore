@@ -1,0 +1,28 @@
+# Build context for infra/Dockerfile: only what the image needs.
+.git
+.github
+.claude
+.codex
+.kanbn
+.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+var
+docs
+
+# Secrets and machine-local files never go into an image
+configs/local/homelab_kit.toml
+**/.env
+**/.env.*
+
+# Apps the image does not ship
+apps/desktop
+apps/ios
+apps/android
+apps/worker/tests

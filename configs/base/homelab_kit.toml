@@ -1,0 +1,7 @@
+# Shared non-secret defaults. Profiles, configs/local/homelab_kit.toml and HOMELAB_KIT_* override these.
+app_name = "HomelabKit"
+api_host = "127.0.0.1"
+api_port = 8150
+cors_origins = []
+log_level = "INFO"
+timezone = "America/Chicago"

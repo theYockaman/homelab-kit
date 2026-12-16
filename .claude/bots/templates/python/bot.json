@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "my-bot",
+  "description": "Describe the task this bot performs.",
+  "entrypoint": "main.py"
+}

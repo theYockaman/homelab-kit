@@ -263,3 +263,14 @@ def test_cancel(client: TestClient, lab: Lab, monkeypatch: pytest.MonkeyPatch) -
     run_id = client.post("/api/runs", json={"host_id": host["id"], "task_id": "python"}).json()["id"]
     assert client.post(f"/api/runs/{run_id}/cancel").json()["cancelled"]
     assert wait_for(client, run_id)["status"] == "cancelled"
+
+
+def test_page_links_open_the_ui(tmp_path: Path) -> None:
+    dist = tmp_path / "apps" / "web" / "dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<div id=root></div>", encoding="utf-8")
+    with make_client(tmp_path) as started:
+        assert "id=root" in started.get("/hosts/3").text
+        assert "id=root" in started.get("/sign-in?next=/").text
+        assert started.get("/api/nope").status_code == 404
+        assert started.get("/missing.js").status_code == 404

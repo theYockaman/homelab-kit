@@ -102,6 +102,4 @@ async def install_app_key(app: App, host_id: int, password: str, *, keep_for_sud
             raise LookupError("No such host")
         if keep_for_sudo:
             service.secrets.set(f"host:{host_id}:sudo-password", password)
-        target = service.target(host_id)
-    shell = await CONNECT["fn"](target)       # proves the key works
-    await shell.close()
+    await check(app, host_id)                 # proves the key works, and records what the host is

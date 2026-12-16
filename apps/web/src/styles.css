@@ -1,0 +1,442 @@
+/*
+ * Homelab Kit's own layout on top of ui-kit. Colors, radii and type come from the kit's --yk-* tokens
+ * (main.tsx sets the brand color), so light and dark both work without extra rules.
+ */
+
+:root {
+  --page-x: clamp(16px, 4vw, 40px);
+  --bottom-nav-h: 0px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--yk-color-bg);
+  color: var(--yk-color-text);
+  font-family: var(--yk-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+code,
+.mono {
+  font-family: var(--yk-font-mono);
+  font-size: 0.9em;
+}
+
+code {
+  padding: 1px 5px;
+  border-radius: var(--yk-radius-sm);
+  background: var(--yk-color-surface-2);
+}
+
+.muted {
+  color: var(--yk-color-muted);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.stack {
+  display: grid;
+  gap: 14px;
+}
+
+.stack-lg {
+  display: grid;
+  gap: 24px;
+}
+
+.narrow {
+  max-width: 420px;
+}
+
+.narrow-page {
+  max-width: 820px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 1000;
+  padding: 8px 12px;
+  border-radius: var(--yk-radius-md);
+  background: var(--yk-color-primary);
+  color: var(--yk-color-primary-text);
+}
+
+.skip-link:focus {
+  left: 8px;
+}
+
+/* Frame */
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.loading-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}
+
+.topbar {
+  z-index: 50;
+}
+
+.topbar nav {
+  max-width: none;
+  padding-inline: var(--page-x);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--yk-color-primary);
+  color: var(--yk-color-primary-text);
+  font-size: 15px;
+}
+
+.account-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+}
+
+.account-button:focus-visible {
+  outline: 2px solid var(--yk-color-focus);
+  outline-offset: 2px;
+}
+
+.page {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px var(--page-x) calc(48px + var(--bottom-nav-h));
+}
+
+.bottom-nav {
+  display: none;
+}
+
+/* Forms */
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.run-options {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--yk-color-border);
+}
+
+.tool-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.tool-form > * {
+  flex: 1 1 180px;
+}
+
+.tool-form > button {
+  flex: 0 0 auto;
+}
+
+.pick-host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.pick-host > :first-child {
+  flex: 1 1 160px;
+}
+
+/* Hosts */
+
+.host-grid,
+.task-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.host-card {
+  cursor: pointer;
+}
+
+.host-facts {
+  display: grid;
+  gap: 8px;
+}
+
+.host-checked {
+  margin: 12px 0 0;
+}
+
+.manual-key {
+  margin-top: 14px;
+}
+
+.manual-key summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+/* Tasks */
+
+.group-title {
+  margin: 8px 0 0;
+  font-size: 1.1rem;
+}
+
+.task-group h3 {
+  margin: 18px 0 6px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--yk-color-muted);
+}
+
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--yk-color-border);
+  border-radius: var(--yk-radius-lg);
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.task-row + .task-row {
+  border-top: 1px solid var(--yk-color-border);
+}
+
+.task-text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.task-title {
+  font-weight: 600;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.ports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Runs */
+
+.run-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.run-list li + li {
+  border-top: 1px solid var(--yk-color-border);
+}
+
+.run-link {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  grid-template-areas:
+    "what when status"
+    "summary summary summary";
+  gap: 2px 12px;
+  align-items: center;
+  padding: 10px 14px;
+  text-decoration: none;
+}
+
+.run-link:hover {
+  background: var(--yk-color-surface-2);
+}
+
+.run-what {
+  grid-area: what;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.run-summary {
+  grid-area: summary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.run-when {
+  grid-area: when;
+}
+
+/* Network */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.port-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+/* Sign-in, people */
+
+.sign-in {
+  display: grid;
+  place-items: center;
+  padding: 40px 0;
+}
+
+.sign-in-card {
+  width: min(440px, 100%);
+}
+
+.sign-in-card h1 {
+  margin: 0 0 4px;
+  font-size: 1.6rem;
+}
+
+.add-person {
+  display: grid;
+  grid-template-columns: 1fr 1fr 140px auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 8px;
+}
+
+.people-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--yk-color-border);
+  border-radius: var(--yk-radius-lg);
+}
+
+.people-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.people-list li + li {
+  border-top: 1px solid var(--yk-color-border);
+}
+
+.people-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+/* Phones */
+
+@media (max-width: 760px) {
+  :root {
+    --bottom-nav-h: 64px;
+  }
+
+  .topbar ul {
+    display: none;
+  }
+
+  .bottom-nav {
+    display: block;
+  }
+
+  .page {
+    padding-top: 16px;
+  }
+
+  .form-row,
+  .add-person {
+    grid-template-columns: 1fr;
+  }
+
+  .task-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .task-actions {
+    justify-content: flex-start;
+  }
+
+  .run-link {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "what status"
+      "when when"
+      "summary summary";
+  }
+}

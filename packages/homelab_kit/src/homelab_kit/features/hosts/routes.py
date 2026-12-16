@@ -74,6 +74,7 @@ class AppKey(BaseModel):
     """The app's public key, to add to a server's authorized_keys yourself."""
 
     public_key: str
+    fingerprint: str
 
 
 @router.get("")
@@ -94,7 +95,8 @@ def add_host(host: HostIn, hosts: HostsService = Depends(service)) -> Host:
 @router.get("/app-key")
 def app_key(hosts: HostsService = Depends(service)) -> AppKey:
     """The app's SSH public key (made on first use)."""
-    return AppKey(public_key=hosts.app_public_key())
+    public = hosts.app_public_key()
+    return AppKey(public_key=public, fingerprint=ssh.fingerprint(public))
 
 
 @router.get("/ssh-config", dependencies=[ADMIN])

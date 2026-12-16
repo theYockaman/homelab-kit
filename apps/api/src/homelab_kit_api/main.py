@@ -85,12 +85,32 @@ def install_cors(app: FastAPI, cfg: AppConfig) -> bool:
 
 
 def mount_web(app: FastAPI, dist: Path) -> bool:
-    """Serve the built web UI at ``/`` when it exists; API routes win. Returns whether it mounted."""
+    """Serve the built web UI at ``/`` when it exists; API routes win. Returns whether it mounted.
+
+    The UI routes in the browser (``/hosts/3``, ``/runs/12``), so any other path that isn't a file and isn't under
+    ``/api`` gets ``index.html``, and a reload or a shared link opens the right page.
+    """
     from fastapi.staticfiles import StaticFiles
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+    from starlette.responses import Response
+    from starlette.types import Scope
+
+    class PageFiles(StaticFiles):
+        """Static files with ``index.html`` for the UI's own routes."""
+
+        async def get_response(self, path: str, scope: Scope) -> Response:
+            """The file, else ``index.html`` for a page route; API-looking paths keep their 404."""
+            try:
+                return await super().get_response(path, scope)
+            except StarletteHTTPException as exc:
+                parts = path.replace("\\", "/").split("/")  # Starlette hands over an OS path
+                if exc.status_code != 404 or parts[0] in {"api", "health", "livez"} or "." in parts[-1]:
+                    raise
+                return await super().get_response("index.html", scope)
 
     if not (dist / "index.html").is_file():
         return False
-    app.mount("/", StaticFiles(directory=dist, html=True), name="web")
+    app.mount("/", PageFiles(directory=dist, html=True), name="web")
     return True
 
 

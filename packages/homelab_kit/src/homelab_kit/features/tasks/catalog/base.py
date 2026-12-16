@@ -30,13 +30,16 @@ class Port(BaseModel):
     what: str = ""
 
 
-class Status(BaseModel):
+class TaskStatus(BaseModel):
     """What a task's status check found on a host."""
 
     installed: bool
     running: bool | None = None
     version: str | None = None
     detail: str = ""
+
+
+Status = TaskStatus
 
 
 class Action(BaseModel):
@@ -94,12 +97,37 @@ class Task:
 
 
 def schema(model: type[BaseModel]) -> dict[str, Any]:
-    """A parameter model's JSON schema, with secret fields marked ``"secret": true`` for the form."""
+    """A parameter model's JSON schema, flattened for the web form: ``$ref`` inlined, optional fields shown as
+    their plain type, and secret fields marked ``"secret": true`` with a password input."""
     data = model.model_json_schema()
-    for name, field in model.model_fields.items():
-        if field.annotation in (SecretStr, SecretStr | None):
-            data.setdefault("properties", {}).setdefault(name, {})["secret"] = True
-    return data
+    defs = data.pop("$defs", {})
+
+    def flat(node: Any) -> Any:
+        if isinstance(node, list):
+            return [flat(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            target = dict(defs[node["$ref"].rsplit("/", 1)[-1]])
+            target.pop("title", None)
+            merged = {**target, **{k: v for k, v in node.items() if k != "$ref"}}
+            return flat(merged)
+        options = node.get("anyOf")
+        if isinstance(options, list):
+            kept = [option for option in options if option != {"type": "null"}]
+            if len(kept) == 1:
+                rest = {k: v for k, v in node.items() if k != "anyOf"}
+                if rest.get("default", 0) is None:
+                    rest.pop("default")
+                return flat({**kept[0], **rest})
+        result = {key: flat(value) for key, value in node.items()}
+        if result.get("format") == "password":
+            result["secret"] = True
+            result.pop("writeOnly", None)
+            result["x-ui"] = {**result.get("x-ui", {}), "widget": "password", "autoComplete": "new-password"}
+        return result
+
+    return flat(data)
 
 
 def secret(value: SecretStr | None) -> str:

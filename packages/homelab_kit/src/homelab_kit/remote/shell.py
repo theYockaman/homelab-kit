@@ -16,11 +16,15 @@ from __future__ import annotations
 import asyncio
 import secrets
 import shlex
+import warnings
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Protocol
 
-import asyncssh
+# asyncssh still names DSA keys in its type hints; the app never uses them, so don't print the warning on every start.
+warnings.filterwarnings("ignore", message="DSA is deprecated", module="asyncssh")
+
+import asyncssh  # noqa: E402
 
 OutputHandler = Callable[[str], None]
 
@@ -194,12 +198,22 @@ def fingerprint(key_line: str) -> str:
     return asyncssh.import_public_key(key_line).get_fingerprint("sha256")
 
 
+HOST_KEY_PREFERENCE = ("ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521")
+
+
 async def scan_host_key(address: str, port: int = 22, timeout: float = 10) -> str:
     """The server's host key (OpenSSH public-key line), fetched without trusting or signing in."""
-    try:
-        key = await asyncio.wait_for(asyncssh.get_server_host_key(address, port), timeout)
-    except (OSError, asyncssh.Error, TimeoutError) as exc:
-        raise ShellError(f"Could not reach {address}:{port}: {exc or 'timed out'}") from exc
+    key = None
+    # Ask for the key type people check by hand first (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub), then any.
+    for algorithms in (HOST_KEY_PREFERENCE, ()):
+        try:
+            options = {"server_host_key_algs": list(algorithms)} if algorithms else {}
+            key = await asyncio.wait_for(asyncssh.get_server_host_key(address, port, **options), timeout)
+            break
+        except asyncssh.KeyExchangeFailed:
+            continue          # the server has none of the preferred types
+        except (OSError, asyncssh.Error, TimeoutError) as exc:
+            raise ShellError(f"Could not reach {address}:{port}: {exc or 'timed out'}") from exc
     if key is None:
         raise ShellError(f"{address}:{port} sent no host key")
     return key.export_public_key("openssh").decode().strip()

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from homelab_kit.core.lifecycle import App
 from homelab_kit.core.web import DATABASE, current_app
 from homelab_kit.features.hosts.access import hosts as hosts_service
-from homelab_kit.features.network import tools
+from homelab_kit.features.network import probes
 from homelab_kit.features.users.auth import CURRENT_USER
 
 router = APIRouter(prefix="/api/network", tags=["network"], dependencies=[CURRENT_USER])
@@ -45,43 +45,43 @@ def bad_input(exc: Exception) -> HTTPException:
 @router.get("/where")
 def where() -> dict[str, str | bool]:
     """The OS the tools run on, and whether that's a Docker container."""
-    return tools.where()
+    return probes.where()
 
 
 @router.post("/ping")
-async def ping(body: PingIn) -> tools.PingResult:
+async def ping(body: PingIn) -> probes.PingResult:
     """Ping a host (the system's ping; TCP connect times when there is none)."""
     try:
-        return await tools.ping(body.target, body.count)
-    except tools.ToolError as exc:
+        return await probes.ping(body.target, body.count)
+    except probes.ToolError as exc:
         raise bad_input(exc) from exc
 
 
 @router.post("/dns")
-async def dns(body: DnsIn) -> tools.DnsResult:
+async def dns(body: DnsIn) -> probes.DnsResult:
     """Look a name up, with the system's resolver or a DNS server you name."""
     try:
-        return await tools.lookup(body.name, body.type, body.server)
-    except tools.ToolError as exc:
+        return await probes.lookup(body.name, body.type, body.server)
+    except probes.ToolError as exc:
         raise bad_input(exc) from exc
 
 
 @router.post("/ports")
-async def ports(body: PortsIn, app: App = Depends(current_app), session: Session = DATABASE) -> tools.PortResult:
+async def ports(body: PortsIn, app: App = Depends(current_app), session: Session = DATABASE) -> probes.PortResult:
     """Which TCP ports answer on one of your own hosts (private or tailnet addresses, or hosts in the app)."""
     allowed = set()
     for host in hosts_service(app, session).list():
         allowed.update({host.address, host.name})
     try:
-        return await tools.check_ports(body.target, body.ports, allowed=allowed)
-    except tools.ToolError as exc:
+        return await probes.check_ports(body.target, body.ports, allowed=allowed)
+    except probes.ToolError as exc:
         raise bad_input(exc) from exc
 
 
 @router.post("/speedtest")
-async def speed(body: SpeedIn) -> tools.SpeedResult:
+async def speed(body: SpeedIn) -> probes.SpeedResult:
     """Download and upload speed and latency, against Cloudflare's speed test servers."""
     try:
-        return await tools.speed_test(body.download_mb, body.upload_mb)
+        return await probes.speed_test(body.download_mb, body.upload_mb)
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"The speed test server didn't answer: {exc}") from exc

@@ -107,6 +107,37 @@ against a fake shell; nothing in the test suite connects to a real machine.
 - [configs/](configs/README.md), [content/](content/README.md) - Settings and schedules.
 - [docs/install.md](docs/install.md) - Installing on each OS.
 
+## MCP tools
+
+AI clients such as Winston, Workbench or Claude Desktop can use the app through
+[MCP](https://modelcontextprotocol.io). It is off until you switch it on, and every client signs in with its own token.
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `list_hosts`, `get_host` | The servers, and what their last check found | no |
+| `list_tasks` | What can be set up on a server | no |
+| `list_runs`, `read_run_log` | Past runs and their logs | no |
+| `ping_host`, `look_up_dns` | Ping and DNS from where the app runs | no |
+| `dry_run_task` | Check what a task would do on a server, changing nothing (admins only) | yes |
+
+No tool starts a real run, runs a command you choose, changes a host, or reads a password. A real run is only ever
+started from the app's own page. A member's token can look; only an admin's can dry-run.
+
+1. Switch it on: put `HOMELAB_KIT_MCP__ENABLED=true` in `infra/.env`, then run `./compose.sh up -d`.
+2. Make a token for one client:
+   `./compose.sh exec api python -m homelab_kit.core.cli mcp create Winston --user <you>`. It is shown once, acts as that
+   user, and only reads. Add `--write` for a client that asks you before it changes anything.
+3. Give the client the address `http://127.0.0.1:8150/mcp` and the header `Authorization: Bearer <token>`.
+
+`mcp list` shows the tokens and `mcp revoke <id>` stops one at once. Only their hashes are stored, in
+`var/data/mcp-tokens.json`. An MCP token doesn't open the REST API, and an API token doesn't open `/mcp`. Calls are
+logged without their contents, and changes are in the audit log. A client that starts programs itself can run
+`homelab_kit mcp stdio` with the token in `HOMELAB_KIT_MCP_TOKEN`.
+
+To add tools, list them as `TOOLS` in a feature's `tools.py`
+([tasks](packages/homelab_kit/src/homelab_kit/features/tasks/tools.py) is the example). Check a running app with tool-kit's
+`toolkit mcp-check http://127.0.0.1:8150/mcp`.
+
 ## Versions
 
 Built on AppTemplate 0.2.0 ([TEMPLATE_VERSION](TEMPLATE_VERSION)). `python3 scripts/template_diff.py -o template.patch`

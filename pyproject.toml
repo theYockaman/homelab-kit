@@ -1,8 +1,7 @@
 # uv workspace root (virtual: not a package itself).
-# Layers import only to the right: apps -> homelab_kit -> utilities-kit.
+# Layers import only to the right: apps -> homelab_kit -> utilities-kit (a vendored wheel, vendor/).
 [tool.uv.workspace]
 members = [
-    "packages/utilities-kit",
     "packages/homelab_kit",
     "apps/api",
     "apps/cli",

@@ -1,0 +1,2 @@
+# Production overrides. Pick it with HOMELAB_KIT_ENV=prod or env = "prod" in configs/local/homelab_kit.toml.
+log_level = "INFO"

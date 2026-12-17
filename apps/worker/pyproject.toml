@@ -1,0 +1,12 @@
+# Homelab Kit background worker. Not a distributable package: it runs as a script from the repository root
+# and imports the installed workspace packages.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100

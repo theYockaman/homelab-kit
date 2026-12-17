@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "homelab-kit-cli"
+version = "0.1.0"
+description = "Terminal client for Homelab Kit: a thin HTTP client of homelab-kit-api (port 8150)"
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.29.0,<1"]
+
+[project.scripts]
+homelab-kit-cli = "homelab_kit_cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

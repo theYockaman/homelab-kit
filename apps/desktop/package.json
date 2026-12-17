@@ -1,0 +1,25 @@
+{
+  "name": "@homelab-kit/desktop",
+  "version": "0.1.0",
+  "description": "Homelab Kit's desktop app: an Electron window around the web UI that homelab-kit-api serves.",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && electron .",
+    "smoke": "npm run build && HOMELAB_KIT_DESKTOP_SMOKE=1 electron .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.7.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,2 @@
+# Default local profile. Development-only conveniences go here.
+log_level = "DEBUG"

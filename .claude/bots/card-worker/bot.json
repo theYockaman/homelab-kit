@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "card-worker",
+  "description": "Pick the next .kanbn card, claim it (one card per worker), tick its checklist, and move it to Done only when every item is ticked.",
+  "entrypoint": "main.py"
+}

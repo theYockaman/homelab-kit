@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "python-contracts",
+  "description": "Check Python annotations and docstrings, optionally within a supplied directory.",
+  "entrypoint": "main.py"
+}

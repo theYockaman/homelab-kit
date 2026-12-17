@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "workspace-info",
+  "description": "Show the project location, Python runtime and workspace packages.",
+  "entrypoint": "main.py"
+}

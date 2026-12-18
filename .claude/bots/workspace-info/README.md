@@ -22,7 +22,7 @@ The report is printed as JSON and also saved as `report.json` in the run folder 
 {
   "project_root": "/path/to/homelab_kit",
   "python": "3.12.15",
-  "packages": ["homelab_kit", "utilities-kit"]
+  "packages": ["homelab_kit"]
 }
 ```
 

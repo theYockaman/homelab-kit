@@ -9,7 +9,8 @@ description = "Homelab Kit: core, features and integrations on top of utilities-
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "homelab-kit-utilities-kit>=0.1,<1",
+    "utilities-kit>=0.2,<1",
+    "tool-kit>=0.3,<1",  # MCP tools: homelab_kit.core.mcp; vendored: vendor/README.md
     "pydantic>=2.7,<3",
     "fastapi>=0.165",  # Depends(scope=..., max_concurrency=...)
     "sqlalchemy>=2.0,<3",
@@ -32,8 +33,10 @@ homelab_kit = "homelab_kit.core.cli:main"
 [project.entry-points.pytest11]
 homelab_kit = "homelab_kit.testing"
 
+# utilities-kit is private: the wheel is vendored, so installs and docker build need no token (vendor/README.md).
 [tool.uv.sources]
-homelab-kit-utilities-kit = { workspace = true }
+utilities-kit = { path = "../../vendor/utilities_kit-0.2.0-py3-none-any.whl" }
+tool-kit = { path = "../../vendor/tool_kit-0.3.0-py3-none-any.whl" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

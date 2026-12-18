@@ -29,7 +29,8 @@ end to end.
 | A setting | A field with a default on `AppConfig` in `core/config.py`; in `configs/base` only if it differs | [configs/](configs/README.md) |
 | A secret | `configs/local/homelab_kit.toml` or a `HOMELAB_KIT_*` variable, never a tracked file | `configs/local/homelab_kit.example.toml` |
 | A wrapper for an outside service or program | `packages/homelab_kit/src/homelab_kit/integrations/` | [integrations/](packages/homelab_kit/src/homelab_kit/integrations/README.md) |
-| A helper that knows nothing about the app | `packages/utilities-kit/` (standard library only) | its existing modules |
+| A helper that knows nothing about the app | Check `utilities_kit` first (vendored, [vendor/](vendor/README.md)); else `packages/homelab_kit/src/homelab_kit/core/` | `core/config.py` uses `utilities_kit.config` |
+| A tool for AI clients | `TOOLS` in the feature's `tools.py`: a handful of useful actions, `read_only=True` unless it changes data, never money or commands | `features/tasks/tools.py`, `core/mcp.py` |
 | A web page | `apps/web/src/views/<name>.ts`, its route in `ROUTES` and who may see it in `ACCESS`, mapped in `VIEWS` | [apps/web](apps/web/README.md#add-a-page) |
 | A web client for a feature | `apps/web/src/api/<feature>-api.ts` | `notes-api.ts` |
 | A keyboard shortcut or palette action | `ctx.command(label, run, keys?)` in the view; global ones in `shell/app.ts` | `views/notes.ts` ("Add note", `n`) |
@@ -47,7 +48,8 @@ New features need no registration: `features/__init__.py` finds every folder. Ap
 ## Rules to build by
 
 **Layers and code**
-- Imports go only to the right: `apps -> homelab_kit -> utilities-kit`. utilities-kit never imports homelab_kit.
+- Imports go only to the right: `apps -> homelab_kit -> utilities-kit`. utilities-kit is the shared kit from its own
+  repository (a vendored wheel); change it there, not here.
 - Every Python function and class has a docstring and annotated parameters. Python lines stay within 100
   characters (ruff).
 - Views never call `fetch`; they use a typed client from `src/api/`. Build elements with `h()`, which never parses
@@ -102,7 +104,6 @@ New features need no registration: `features/__init__.py` finds every folder. Ap
 | Change | Test it in | Run |
 | --- | --- | --- |
 | A feature or core | `packages/homelab_kit/tests/test_<feature>.py` | `cd packages/homelab_kit && uv run pytest` |
-| utilities-kit | `packages/utilities-kit/tests/` | `cd packages/utilities-kit && uv run pytest` |
 | API wiring | `apps/api/tests/` | `cd apps/api && uv run pytest` |
 | A web view or client | `apps/web/tests/` (Vitest, fake API) | `npm --prefix apps/web run check` |
 | A user flow in the browser | `apps/web/e2e/<page>.spec.ts` (Playwright, real API) | `npm --prefix apps/web run e2e` |

@@ -9,7 +9,7 @@ From the repository root:
 ```sh
 uv run python scripts/bots.py run python-contracts            # the whole repository
 uv run python scripts/bots.py run python-contracts -- scripts # one folder
-uv run python scripts/bots.py run python-contracts -- packages/utilities-kit/src
+uv run python scripts/bots.py run python-contracts -- packages/homelab_kit/src
 ```
 
 ## Arguments

@@ -9,6 +9,7 @@ nothing else changes.
 | `service.py` | The logic, taking the caller's own `Session` and returning pydantic models | routes (`DATABASE`) and jobs (`with app.session()`) |
 | `routes.py` | `router` (FastAPI), under `/api/<feature>`, with `CURRENT_USER` or `ADMIN` | `apps/api` |
 | `jobs.py` | `register(app)`, adding `app.jobs` handlers | `apps/worker` |
+| `tools.py` | `TOOLS` for AI clients (MCP) | `core/mcp.py`, served at `/mcp` |
 | `setup_steps.py` | `STEPS`, extra steps for the first-run setup wizard (an API key, an address) | the [setup](setup/README.md) wizard |
 | `README.md` | What the feature does and its API | people |
 

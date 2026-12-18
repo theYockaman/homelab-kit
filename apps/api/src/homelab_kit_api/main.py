@@ -17,6 +17,8 @@ from fastapi import FastAPI, Request
 from homelab_kit.core.config import AppConfig, get_config
 from homelab_kit.core.db import ping
 from homelab_kit.core.lifecycle import shutdown, startup
+from homelab_kit.core.mcp import PATH as MCP_PATH
+from homelab_kit.core.mcp import make_mcp
 from homelab_kit.core.web import current_app
 from homelab_kit.features.setup.service import prepare as prepare_setup
 from homelab_kit.features.users.auth import CSRF_HEADER, CURRENT_USER
@@ -25,6 +27,7 @@ from homelab_kit.features.users.auth import CSRF_HEADER, CURRENT_USER
 def create_app(cfg: AppConfig | None = None) -> FastAPI:
     """Build the FastAPI app for ``cfg`` (the process config by default)."""
     cfg = cfg or get_config()
+    mcp = make_mcp(cfg, lambda: app.state.app)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -33,7 +36,8 @@ def create_app(cfg: AppConfig | None = None) -> FastAPI:
         with app.state.app.session() as session:
             prepare_setup(session, app.state.app.cfg)  # no admin yet: print the one-time setup code
         try:
-            yield
+            async with mcp.lifespan():
+                yield
         finally:
             await shutdown(app.state.app)
 
@@ -45,6 +49,9 @@ def create_app(cfg: AppConfig | None = None) -> FastAPI:
 
     for router in routers():
         app.include_router(router)
+
+    # The app's tools for AI clients. It signs callers in itself, and answers 404 until [mcp] enabled is on.
+    app.add_route(MCP_PATH, mcp, methods=["GET", "POST", "DELETE"], include_in_schema=False)
 
     @app.get("/livez")
     async def livez() -> dict:

@@ -17,6 +17,8 @@ name: homelab-kit
 # the ntfy token) come from your shell or infra/.env (gitignored), never from this file.
 x-app-environment: &app-environment
   HOMELAB_KIT_ENV: ${HOMELAB_KIT_ENV:-prod}
+  # The app's tools for AI clients at /mcp (README.md, "MCP tools"). Clients sign in with their own token.
+  HOMELAB_KIT_MCP__ENABLED: ${HOMELAB_KIT_MCP__ENABLED:-false}
   # Empty means SQLite in the homelab-kit-var volume. With --profile postgres:
   # postgresql+psycopg://homelab_kit:<HOMELAB_KIT_DB_PASSWORD>@db:5432/homelab_kit
   HOMELAB_KIT_DATABASE_URL: ${HOMELAB_KIT_DATABASE_URL:-}

@@ -13,6 +13,7 @@ the built web UI (`apps/web/dist`) at `/`.
 | `/api/auth/...` | signed in | Sign out, your account, your API tokens (the `users` feature). |
 | `/api/users` | admins | Add, change and deactivate users. |
 | `/api/<feature>/...` | as each route declares | Each feature's `routes.py`. |
+| `/mcp` | an MCP token | The app's tools for AI clients; 404 until `[mcp] enabled` ([MCP tools](../../README.md#mcp-tools)). |
 | `/docs` | anyone | OpenAPI UI. |
 | `/` | anyone | The web UI, once built (restart the API after building it). |
 

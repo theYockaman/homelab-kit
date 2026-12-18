@@ -9,7 +9,7 @@ import sys
 import httpx
 import pytest
 
-from homelab_kit.features.network import tools
+from homelab_kit.features.network import probes
 from homelab_kit.features.secrets.store import FileStore, MemoryStore, open_store
 
 WINDOWS = """Pinging 192.168.1.1 with 32 bytes of data:
@@ -25,37 +25,37 @@ LINUX = """PING 1.1.1.1 (1.1.1.1) 56(84) bytes of data.
 
 
 def test_ping_parsing_on_each_os() -> None:
-    assert tools.parse_ping(WINDOWS, 4) == [3.0, 1.0, 12.0, None]
-    assert tools.parse_ping(LINUX, 2) == [11.4, 10.9]
-    result = tools.summarize("x", "icmp", tools.parse_ping(WINDOWS, 4))
+    assert probes.parse_ping(WINDOWS, 4) == [3.0, 1.0, 12.0, None]
+    assert probes.parse_ping(LINUX, 2) == [11.4, 10.9]
+    result = probes.summarize("x", "icmp", probes.parse_ping(WINDOWS, 4))
     assert result.loss_pct == 25.0 and result.min_ms == 1.0 and result.max_ms == 12.0
-    assert tools.ping_command("h", 3, "Windows")[:3] == ["ping", "-n", "3"]
-    assert tools.ping_command("h", 3, "Darwin")[:3] == ["ping", "-c", "3"]
-    assert tools.ping_command("h", 3, "Linux")[:3] == ["ping", "-c", "3"]
+    assert probes.ping_command("h", 3, "Windows")[:3] == ["ping", "-n", "3"]
+    assert probes.ping_command("h", 3, "Darwin")[:3] == ["ping", "-c", "3"]
+    assert probes.ping_command("h", 3, "Linux")[:3] == ["ping", "-c", "3"]
 
 
 def test_port_specs_and_own_network() -> None:
-    assert tools.parse_ports("22, 80,8000-8002") == [22, 80, 8000, 8001, 8002]
-    assert tools.parse_ports("common") == tools.COMMON_PORTS
+    assert probes.parse_ports("22, 80,8000-8002") == [22, 80, 8000, 8001, 8002]
+    assert probes.parse_ports("common") == probes.COMMON_PORTS
     for bad in ("0", "70000", "a-b", "1-2000"):
-        with pytest.raises(tools.ToolError):
-            tools.parse_ports(bad)
-    assert tools.is_own_network("192.168.1.5") and tools.is_own_network("100.100.1.1")
-    assert tools.is_own_network("127.0.0.1") and not tools.is_own_network("8.8.8.8")
+        with pytest.raises(probes.ToolError):
+            probes.parse_ports(bad)
+    assert probes.is_own_network("192.168.1.5") and probes.is_own_network("100.100.1.1")
+    assert probes.is_own_network("127.0.0.1") and not probes.is_own_network("8.8.8.8")
 
 
 async def test_port_check_allows_hosts_in_the_app() -> None:
-    with pytest.raises(tools.ToolError):
-        await tools.check_ports("8.8.8.8", "53")
-    result = await tools.check_ports("8.8.8.8", "1", allowed={"8.8.8.8"}, timeout=0.01)
+    with pytest.raises(probes.ToolError):
+        await probes.check_ports("8.8.8.8", "53")
+    result = await probes.check_ports("8.8.8.8", "1", allowed={"8.8.8.8"}, timeout=0.01)
     assert result.checked == 1
 
 
 async def test_dns_rejects_bad_input() -> None:
-    with pytest.raises(tools.ToolError):
-        await tools.lookup("example.com", "BOGUS")
-    with pytest.raises(tools.ToolError):
-        await tools.lookup("example.com", "A", server="not-an-ip")
+    with pytest.raises(probes.ToolError):
+        await probes.lookup("example.com", "BOGUS")
+    with pytest.raises(probes.ToolError):
+        await probes.lookup("example.com", "A", server="not-an-ip")
 
 
 async def test_speed_test_measures_against_the_endpoint() -> None:
@@ -65,7 +65,7 @@ async def test_speed_test_measures_against_the_endpoint() -> None:
             return httpx.Response(200, content=b"\0" * size, headers={"cf-meta-colo": "ORD"})
         return httpx.Response(200)
 
-    result = await tools.speed_test(1, 1, base="https://speed.test", transport=httpx.MockTransport(respond))
+    result = await probes.speed_test(1, 1, base="https://speed.test", transport=httpx.MockTransport(respond))
     assert result.server == "ORD" and result.downloaded_mb == 1.0 and result.uploaded_mb == 1.0
     assert result.download_mbps and result.upload_mbps and result.latency_ms is not None
 

@@ -14,7 +14,7 @@ Bots write their results to the run folder the runner gives them (`var/bots/<nam
 
 ## Code rules
 
-- Layers import only to the right: `apps -> homelab_kit -> utilities-kit`.
+- Layers import only to the right: `apps -> homelab_kit -> utilities-kit` (the shared kit, vendored in `vendor/`).
 - Apps are wiring only. Business logic lives in `packages/homelab_kit/src/homelab_kit/features/<name>/`.
 - Every Python function and class has a docstring and annotated parameters
   (`uv run python scripts/bots.py run python-contracts`).

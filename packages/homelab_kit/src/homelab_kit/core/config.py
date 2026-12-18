@@ -22,11 +22,11 @@ from homelab_kit.core.paths import Paths, find_root
 NAME = "homelab_kit"
 PREFIX = "HOMELAB_KIT_"
 # Variables that steer loading (or the bot runner) rather than being settings themselves.
-# URL and TOKEN belong to homelab-kit-cli (apps/cli), TEST_DATABASE_URL to the test plugin (homelab_kit.testing).
+# MCP_TOKEN belongs to `homelab_kit mcp stdio`. URL and TOKEN belong to homelab-kit-cli (apps/cli), TEST_DATABASE_URL to the test plugin (homelab_kit.testing).
 # Variables read directly by other code, not settings. SECRET_KEY is the secret store's key (features/secrets),
-# IN_DOCKER tells the network tools they run in a container.
+# IN_DOCKER tells the network probes they run in a container.
 RESERVED = frozenset({"ROOT", "ENV", "USE_LOCAL_CONFIG", "PROJECT_ROOT", "BOT_RUN_DIR", "TEST_DATABASE_URL",
-                      "URL", "TOKEN", "SECRET_KEY", "IN_DOCKER"})
+                      "URL", "TOKEN", "MCP_TOKEN", "SECRET_KEY", "IN_DOCKER"})
 REMOVED = {"api_key": "the shared api_key is gone: sign in as a user (homelab_kit users create-admin makes the first one), "
                       "and use a personal API token for scripts and homelab-kit-cli"}
 
@@ -115,6 +115,15 @@ class HostSettings(BaseModel):
     ssh_config: str = "~/.ssh/config"        # what "Import from SSH config" reads on a local install
 
 
+class McpSettings(BaseModel):
+    """``[mcp]``: the app's tools for AI clients at ``/mcp``. Off until switched on; clients always sign in."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    allowed_origins: list[str] = []   # web pages that may call /mcp, e.g. "https://chat.example.com"; none by default
+
+
 class AppConfig(BaseModel):
     """Every setting the app reads."""
 
@@ -141,6 +150,7 @@ class AppConfig(BaseModel):
     backups: BackupSettings = BackupSettings()
     auth: AuthSettings = AuthSettings()
     notifications: NotificationSettings = NotificationSettings()
+    mcp: McpSettings = McpSettings()
     keystore: KeystoreSettings = KeystoreSettings()
     hosts: HostSettings = HostSettings()
 

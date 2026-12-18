@@ -12,7 +12,7 @@ dependencies = [
     "utilities-kit>=0.2,<1",
     "tool-kit>=0.3,<1",  # MCP tools: homelab_kit.core.mcp; vendored: vendor/README.md
     "pydantic>=2.7,<3",
-    "fastapi>=0.165",  # Depends(scope=..., max_concurrency=...)
+    "fastapi>=0.168.1",  # Depends(scope=..., max_concurrency=...)
     "sqlalchemy>=2.0,<3",
     "alembic>=1.13,<2",
     "psycopg[binary]>=3.3.10,<4",

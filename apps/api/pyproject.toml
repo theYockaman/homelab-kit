@@ -7,7 +7,7 @@ name = "homelab-kit-api"
 version = "0.1.0"
 description = "Thin FastAPI entry point for Homelab Kit (port 8150)"
 requires-python = ">=3.11"
-dependencies = ["homelab_kit>=0.1,<1", "fastapi>=0.168.1", "uvicorn>=0.30,<1"]
+dependencies = ["homelab_kit>=0.1,<1", "fastapi>=0.168.3", "uvicorn>=0.30,<1"]
 
 [project.scripts]
 homelab-kit-api = "homelab_kit_api.main:main"

@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.29.0,<1", "ruff>=0.17.7"]
+test = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.29.0,<1", "ruff>=0.17.8"]
 
 [project.scripts]
 homelab_kit = "homelab_kit.core.cli:main"
